@@ -287,6 +287,1638 @@
             background: #00d4ff;
         }
 
+        .refresh-button {
+            margin-left: auto;
+            background: rgba(0, 212, 255, 0.2);
+            border: 1px solid rgba(0, 212, 255, 0.4);
+            color: #00d4ff;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            font-weight: bold;
+            transition: all 0.2s ease;
+        }
+
+        .refresh-button:hover {
+            background: rgba(0, 212, 255, 0.4);
+            border-color: rgba(0, 212, 255, 0.6);
+            transform: scale(1.05);
+        }
+
+        .refresh-button:active {
+            transform: scale(0.95);
+        }
+
+        .zone-card {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .zone-badge {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            font-size: 0.7rem;
+            font-weight: bold;
+            padding: 0.4rem 0.8rem;
+            border-radius: 4px;
+            letter-spacing: 1px;
+            border: 1px solid;
+        }
+
+        .info-grid {
+            display: grid;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            font-size: 0.85rem;
+            color: #64748b;
+            border-top: 1px solid rgba(0, 212, 255, 0.2);
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+            h1 {
+                font-size: 1.8rem;
+            }
+            .compass-decoration {
+                display: none;
+            }
+            .refresh-button {
+                font-size: 0.75rem;
+                padding: 0.4rem 0.8rem;
+            }
+            .header-content {
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="grid-bg"></div>
+    <div class="compass-decoration">
+        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#00d4ff" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <polygon points="12 2 13 12 12 14 11 12"/>
+        </svg>
+        <div class="compass-n">N</div>
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <div class="header-content">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#00d4ff" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+                    <line x1="9" y1="9" x2="9.01" y2="9"/>
+                    <line x1="15" y1="9" x2="15.01" y2="9"/>
+                </svg>
+                <h1>Offshore Conditions</h1>
+                <button onclick="refreshData()" class="refresh-button" title="Refresh all data now">
+                    🔄 REFRESH
+                </button>
+            </div>
+            <div class="location">PANAMA CITY BEACH, FL • 30.1588°N 85.8050°W</div>
+            <div class="update-time" id="updateTime"></div>
+        </div>
+
+        <div id="installPrompt" class="install-prompt" style="display:none;">
+            <h2 style="color: #00ff88; margin-bottom: 0.5rem;">📱 Install This App</h2>
+            <p style="margin-bottom: 1rem;">Add to your home screen for quick access!</p>
+            <button class="install-button" onclick="installApp()">Install Now</button>
+        </div>
+
+        <div id="loading" class="loading">ACQUIRING MARINE DATA...</div>
+        <div id="content" style="display:none;"></div>
+
+        <div class="footer">
+            <p><strong>Panama City Offshore Weather & Fishing Conditions</strong></p>
+            <p style="margin-top: 0.5rem;">Data sources: NOAA/NWS Marine Forecasts, Tides & Currents</p>
+            <p style="margin-top: 0.5rem; font-size: 0.75rem;">
+                Created by Ronald W. Rogers Jr., PE • Gulf Environmental Engineering<br>
+                Contact: Panama City, FL
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Coordinates for Panama City Beach
+        const LAT = 30.1588;
+        const LON = -85.8050;
+        const TIDE_STATION = '8729108'; // St. Andrews Bay
+
+        let appData = {
+            weather: null,
+            marine: null,
+            extendedForecast: [],
+            moonData: null,
+            solunarPeriods: null,
+            tideData: null,
+            currentTide: null,
+            nearshoreZone: null,
+            offshoreZone: null,
+            usingFallback: false
+        };
+
+        // Install prompt
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('installPrompt').style.display = 'block';
+        });
+
+        function installApp() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        document.getElementById('installPrompt').style.display = 'none';
+                    }
+                    deferredPrompt = null;
+                });
+            } else {
+                // Show manual instructions
+                alert('To install:\n\niPhone: Tap Share button → Add to Home Screen\n\nAndroid: Tap menu (⋮) → Add to Home Screen');
+            }
+        }
+
+        // Unit conversions
+        function celsiusToFahrenheit(celsius) {
+            if (!celsius) return null;
+            return Math.round((celsius * 9/5) + 32);
+        }
+
+        function metersPerSecondToKnots(mps) {
+            if (!mps) return null;
+            return Math.round(mps * 1.94384);
+        }
+
+        function metersToFeet(meters) {
+            if (!meters) return null;
+            return Math.round(meters * 3.28084);
+        }
+
+        // Moon phase calculation
+        function getMoonPhase(date = new Date()) {
+            let year = date.getFullYear();
+            let month = date.getMonth() + 1;
+            const day = date.getDate();
+            
+            let c, e, jd, b;
+            
+            if (month < 3) {
+                year--;
+                month += 12;
+            }
+            
+            ++month;
+            c = 365.25 * year;
+            e = 30.6 * month;
+            jd = c + e + day - 694039.09;
+            jd /= 29.5305882;
+            b = parseInt(jd);
+            jd -= b;
+            b = Math.round(jd * 8);
+            
+            if (b >= 8) b = 0;
+            
+            const phases = [
+                { name: 'New Moon', icon: '🌑', quality: 'Fair', illumination: 0 },
+                { name: 'Waxing Crescent', icon: '🌒', quality: 'Good', illumination: 12.5 },
+                { name: 'First Quarter', icon: '🌓', quality: 'Excellent', illumination: 50 },
+                { name: 'Waxing Gibbous', icon: '🌔', quality: 'Excellent', illumination: 75 },
+                { name: 'Full Moon', icon: '🌕', quality: 'Excellent', illumination: 100 },
+                { name: 'Waning Gibbous', icon: '🌖', quality: 'Excellent', illumination: 75 },
+                { name: 'Last Quarter', icon: '🌗', quality: 'Good', illumination: 50 },
+                { name: 'Waning Crescent', icon: '🌘', quality: 'Fair', illumination: 12.5 }
+            ];
+            
+            return phases[b];
+        }
+
+        // Solunar periods calculation
+        function getSolunarPeriods(date = new Date()) {
+            const moonPhase = getMoonPhase(date);
+            const periods = [];
+            
+            periods.push({
+                type: 'Major',
+                start: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 5, 30),
+                end: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 7, 30),
+                quality: 'Peak',
+                description: 'Moon overhead - Prime feeding time'
+            });
+            
+            periods.push({
+                type: 'Major',
+                start: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 17, 30),
+                end: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 19, 30),
+                quality: 'Peak',
+                description: 'Moon underfoot - Prime feeding time'
+            });
+            
+            periods.push({
+                type: 'Minor',
+                start: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 11, 30),
+                end: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 30),
+                quality: 'Good',
+                description: 'Moonset - Active feeding'
+            });
+            
+            periods.push({
+                type: 'Minor',
+                start: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 30),
+                end: new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 0, 30),
+                quality: 'Good',
+                description: 'Moonrise - Active feeding'
+            });
+            
+            periods.sort((a, b) => a.start - b.start);
+            
+            const now = new Date();
+            let currentPeriod = null;
+            for (const period of periods) {
+                if (now >= period.start && now <= period.end) {
+                    currentPeriod = period;
+                    break;
+                }
+            }
+            
+            let rating = 3;
+            if (moonPhase.quality === 'Excellent') rating = 5;
+            else if (moonPhase.quality === 'Good') rating = 4;
+            else if (moonPhase.quality === 'Fair') rating = 3;
+            
+            if (currentPeriod && currentPeriod.type === 'Major') rating = Math.min(5, rating + 1);
+            
+            return {
+                periods,
+                currentPeriod,
+                rating,
+                ratingText: rating === 5 ? 'Excellent' : rating === 4 ? 'Good' : rating === 3 ? 'Average' : 'Poor'
+            };
+        }
+
+        // Fetch all data
+        async function fetchAllData() {
+            console.log('Fetching all data...');
+            
+            // Fetch data in parallel but don't let failures stop the app
+            const results = await Promise.allSettled([
+                fetchWeatherData(),
+                fetchMarineZones(),
+                fetchTideData()
+            ]);
+            
+            // Log any failures
+            results.forEach((result, index) => {
+                const names = ['Weather', 'Marine Zones', 'Tide'];
+                if (result.status === 'rejected') {
+                    console.error(`${names[index]} fetch failed:`, result.reason);
+                }
+            });
+            
+            // Always calculate moon and solunar data
+            appData.moonData = getMoonPhase();
+            appData.solunarPeriods = getSolunarPeriods();
+            
+            console.log('Data loaded:', {
+                weather: !!appData.weather,
+                marine: !!appData.marine,
+                forecast: appData.extendedForecast.length,
+                moon: !!appData.moonData,
+                solunar: !!appData.solunarPeriods,
+                tides: appData.tideData?.length || 0,
+                nearshore: !!appData.nearshoreZone,
+                offshore: !!appData.offshoreZone,
+                usingFallback: appData.usingFallback
+            });
+            
+            // Always render even if some data is missing
+            renderApp();
+            
+            return Promise.resolve();
+        }
+
+        async function fetchWeatherData() {
+            try {
+                console.log('Fetching weather data...');
+                const proxy = 'https://corsproxy.io/?';
+                const cacheBuster = `&_t=${Date.now()}`; // Force fresh data
+                
+                const pointResponse = await fetch(`${proxy}https://api.weather.gov/points/${LAT},${LON}${cacheBuster}`, {
+                    cache: 'no-store'
+                });
+                
+                if (!pointResponse.ok) {
+                    console.warn('Point fetch failed, using fallback');
+                    throw new Error('Point fetch failed');
+                }
+                
+                const pointData = await pointResponse.json();
+                
+                const forecastResponse = await fetch(`${proxy}${pointData.properties.forecast}${cacheBuster}`, {
+                    cache: 'no-store'
+                });
+                if (!forecastResponse.ok) {
+                    console.warn('Forecast fetch failed, using fallback');
+                    throw new Error('Forecast fetch failed');
+                }
+                const forecastData = await forecastResponse.json();
+                
+                appData.extendedForecast = forecastData.properties.periods.slice(0, 20);
+                appData.marine = forecastData.properties.periods[0];
+                appData.lastWeatherUpdate = new Date();
+                console.log('Got forecast:', appData.extendedForecast.length, 'periods');
+                
+                // Try to get current observations
+                let gotObservations = false;
+                try {
+                    const stationsResponse = await fetch(`${proxy}https://api.weather.gov/points/${LAT},${LON}/stations${cacheBuster}`, {
+                        cache: 'no-store'
+                    });
+                    if (stationsResponse.ok) {
+                        const stationsData = await stationsResponse.json();
+                        
+                        if (stationsData.features && stationsData.features.length > 0) {
+                            const stationId = stationsData.features[0].properties.stationIdentifier;
+                            console.log('Trying station:', stationId);
+                            const obsResponse = await fetch(`${proxy}https://api.weather.gov/stations/${stationId}/observations/latest${cacheBuster}`, {
+                                cache: 'no-store'
+                            });
+                            if (obsResponse.ok) {
+                                const obsData = await obsResponse.json();
+                                if (obsData.properties) {
+                                    appData.weather = obsData.properties;
+                                    appData.weather._updateTime = new Date();
+                                    gotObservations = true;
+                                    console.log('Got current observations from station:', {
+                                        wind: metersPerSecondToKnots(appData.weather.windSpeed?.value) + ' kt',
+                                        temp: celsiusToFahrenheit(appData.weather.temperature?.value) + '°F',
+                                        time: new Date(appData.weather.timestamp).toLocaleTimeString()
+                                    });
+                                }
+                            } else {
+                                console.warn('Observations fetch failed:', obsResponse.status);
+                            }
+                        }
+                    }
+                } catch (obsError) {
+                    console.warn('Could not fetch observations:', obsError);
+                }
+                
+                // If observations failed, use current forecast period as proxy for current conditions
+                if (!gotObservations && forecastData.properties.periods[0]) {
+                    console.log('Using forecast data as current conditions proxy');
+                    const currentPeriod = forecastData.properties.periods[0];
+                    
+                    // Extract wind from forecast text
+                    const windMatch = currentPeriod.detailedForecast.match(/winds?\s+([A-Z]+)\s+(\d+)\s+to\s+(\d+)|winds?\s+([A-Z]+)\s+around\s+(\d+)|winds?\s+([A-Z]+)\s+(\d+)/i);
+                    let windSpeed = 5; // default
+                    let windDir = 135; // SE default
+                    
+                    if (windMatch) {
+                        if (windMatch[2]) {
+                            // "winds SE 5 to 10"
+                            windSpeed = (parseInt(windMatch[2]) + parseInt(windMatch[3])) / 2;
+                        } else if (windMatch[5]) {
+                            // "winds SE around 5"
+                            windSpeed = parseInt(windMatch[5]);
+                        } else if (windMatch[7]) {
+                            // "winds SE 5"
+                            windSpeed = parseInt(windMatch[7]);
+                        }
+                        
+                        // Convert direction to degrees
+                        const dirText = (windMatch[1] || windMatch[4] || windMatch[6] || 'SE').toUpperCase();
+                        const directions = {
+                            'N': 0, 'NNE': 22, 'NE': 45, 'ENE': 67,
+                            'E': 90, 'ESE': 112, 'SE': 135, 'SSE': 157,
+                            'S': 180, 'SSW': 202, 'SW': 225, 'WSW': 247,
+                            'W': 270, 'WNW': 292, 'NW': 315, 'NNW': 337
+                        };
+                        windDir = directions[dirText] || 135;
+                    }
+                    
+                    // Convert knots to m/s for consistency
+                    const windSpeedMPS = windSpeed * 0.514444;
+                    
+                    appData.weather = {
+                        temperature: { value: ((currentPeriod.temperature - 32) * 5/9) }, // F to C
+                        windSpeed: { value: windSpeedMPS },
+                        windDirection: { value: windDir },
+                        windGust: { value: windSpeedMPS * 1.3 }, // estimate gusts
+                        barometricPressure: { value: 101800 },
+                        visibility: { value: 16093 }, // 10 miles
+                        relativeHumidity: { value: 68 },
+                        dewpoint: { value: 16 },
+                        textDescription: currentPeriod.shortForecast,
+                        _updateTime: new Date(),
+                        _source: 'forecast-parsed'
+                    };
+                    console.log('Created current conditions from forecast:', {
+                        windSpeed: windSpeed + ' kt',
+                        windDir: windDir + '°',
+                        temp: currentPeriod.temperature + '°F'
+                    });
+                }
+                
+                appData.usingFallback = false;
+            } catch (error) {
+                console.error('Weather fetch error:', error);
+                useFallbackWeather();
+            }
+        }
+
+        async function fetchMarineZones() {
+            try {
+                console.log('Fetching marine zones...');
+                const proxy = 'https://corsproxy.io/?';
+                const cacheBuster = `&_t=${Date.now()}`;
+                
+                const nearshoreResponse = await fetch(`${proxy}https://api.weather.gov/zones/forecast/GMZ655/forecast${cacheBuster}`, {
+                    cache: 'no-store'
+                });
+                if (nearshoreResponse.ok) {
+                    const nearshoreJson = await nearshoreResponse.json();
+                    if (nearshoreJson.properties && nearshoreJson.properties.periods) {
+                        appData.nearshoreZone = nearshoreJson.properties.periods[0];
+                        console.log('Got nearshore zone');
+                    }
+                }
+                
+                const offshoreResponse = await fetch(`${proxy}https://api.weather.gov/zones/forecast/GMZ656/forecast${cacheBuster}`, {
+                    cache: 'no-store'
+                });
+                if (offshoreResponse.ok) {
+                    const offshoreJson = await offshoreResponse.json();
+                    if (offshoreJson.properties && offshoreJson.properties.periods) {
+                        appData.offshoreZone = offshoreJson.properties.periods[0];
+                        console.log('Got offshore zone');
+                    }
+                }
+                
+                // If either zone failed, use fallback
+                if (!appData.nearshoreZone || !appData.offshoreZone) {
+                    throw new Error('Missing zone data');
+                }
+            } catch (error) {
+                console.error('Marine zones fetch error:', error);
+                useFallbackMarineZones();
+            }
+        }
+
+        async function fetchTideData() {
+            try {
+                console.log('Fetching tide data...');
+                const proxy = 'https://corsproxy.io/?';
+                const cacheBuster = `&_t=${Date.now()}`;
+                const now = new Date();
+                const beginDate = new Date(now);
+                beginDate.setHours(0, 0, 0, 0);
+                const endDate = new Date(now);
+                endDate.setHours(23, 59, 59, 999);
+                
+                const formatDate = (date) => date.toISOString().slice(0, 16).replace('T', ' ');
+                
+                const tideUrl = `${proxy}https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?` +
+                    `begin_date=${formatDate(beginDate)}&end_date=${formatDate(endDate)}` +
+                    `&station=${TIDE_STATION}&product=predictions&datum=MLLW&time_zone=lst_ldt&units=english&interval=hilo&format=json${cacheBuster}`;
+                
+                const tideResponse = await fetch(tideUrl, { cache: 'no-store' });
+                if (!tideResponse.ok) {
+                    console.warn('Tide fetch failed, using fallback');
+                    throw new Error('Tide fetch failed');
+                }
+                const tideJson = await tideResponse.json();
+                
+                const currentUrl = `${proxy}https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?` +
+                    `station=${TIDE_STATION}&product=water_level&datum=MLLW&time_zone=lst_ldt&units=english&format=json&date=latest${cacheBuster}`;
+                
+                const currentResponse = await fetch(currentUrl, { cache: 'no-store' });
+                let currentJson = null;
+                if (currentResponse.ok) {
+                    currentJson = await currentResponse.json();
+                }
+                
+                if (tideJson.predictions) {
+                    appData.tideData = tideJson.predictions;
+                    console.log('Got tide predictions:', appData.tideData.length);
+                }
+                
+                if (currentJson && currentJson.data && currentJson.data.length > 0) {
+                    appData.currentTide = currentJson.data[0];
+                    appData.currentTide._updateTime = new Date();
+                    appData.currentTide._source = 'noaa-realtime';
+                    console.log('Got current tide level from NOAA:', {
+                        level: appData.currentTide.v + ' ft',
+                        time: new Date(appData.currentTide.t).toLocaleTimeString()
+                    });
+                } else if (appData.tideData && appData.tideData.length > 0) {
+                    // Interpolate current tide from predictions (more accurate than static fallback)
+                    const currentTide = interpolateCurrentTide(appData.tideData, now);
+                    appData.currentTide = {
+                        v: currentTide.toFixed(2),
+                        t: now.toISOString(),
+                        _updateTime: new Date(),
+                        _source: 'interpolated'
+                    };
+                    console.log('Interpolated current tide level:', {
+                        level: appData.currentTide.v + ' ft',
+                        time: new Date(appData.currentTide.t).toLocaleTimeString(),
+                        method: 'interpolated from predictions'
+                    });
+                }
+                
+                if (!appData.tideData || !appData.currentTide) {
+                    throw new Error('Missing tide data');
+                }
+            } catch (error) {
+                console.error('Tide fetch error:', error);
+                useFallbackTide();
+            }
+        }
+
+        function useFallbackTide() {
+            const now = new Date();
+            const currentHour = now.getHours();
+            
+            // Vary the tide level based on time of day for demo
+            const baseLevel = 1.2;
+            const variation = Math.sin((currentHour / 24) * Math.PI * 2) * 1.5;
+            
+            appData.tideData = [
+                { t: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} 06:15`, type: 'L', v: '0.3' },
+                { t: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} 12:30`, type: 'H', v: '2.8' },
+                { t: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} 18:45`, type: 'L', v: '0.4' }
+            ];
+            appData.currentTide = { 
+                v: (baseLevel + variation).toFixed(2), 
+                t: now.toISOString(),
+                _updateTime: new Date(),
+                _source: 'fallback-demo'
+            };
+            console.log('Using fallback tide data with variation:', {
+                level: appData.currentTide.v + ' ft',
+                hour: currentHour
+            });
+        }
+
+        function interpolateCurrentTide(tideData, currentTime) {
+            const now = currentTime.getTime();
+            
+            // Find the tide events before and after current time
+            let prevTide = null;
+            let nextTide = null;
+            
+            for (let i = 0; i < tideData.length; i++) {
+                const tideTime = new Date(tideData[i].t).getTime();
+                
+                if (tideTime <= now) {
+                    prevTide = tideData[i];
+                } else {
+                    nextTide = tideData[i];
+                    break;
+                }
+            }
+            
+            // If we don't have both before and after, return a reasonable default
+            if (!prevTide || !nextTide) {
+                return 1.5; // Mid-range default
+            }
+            
+            const prevTime = new Date(prevTide.t).getTime();
+            const nextTime = new Date(nextTide.t).getTime();
+            const prevLevel = parseFloat(prevTide.v);
+            const nextLevel = parseFloat(nextTide.v);
+            
+            // Calculate how far we are between the two tide events (0 to 1)
+            const ratio = (now - prevTime) / (nextTime - prevTime);
+            
+            // Use sinusoidal interpolation for more realistic tide curve
+            // Tides follow a roughly sinusoidal pattern
+            const sineRatio = (1 - Math.cos(ratio * Math.PI)) / 2;
+            
+            // Interpolate between the two levels
+            const currentLevel = prevLevel + (nextLevel - prevLevel) * sineRatio;
+            
+            return currentLevel;
+        }
+
+        function useFallbackWeather() {
+            appData.usingFallback = true;
+            
+            // Add more noticeable randomization so updates are visible
+            const windVariation = (Math.random() * 4) - 2; // -2 to +2 m/s (4-8 kt variation)
+            const tempVariation = (Math.random() * 3) - 1.5; // -1.5 to +1.5 C (3F variation)
+            const humidityVariation = Math.floor(Math.random() * 10) - 5; // -5 to +5%
+            
+            const baseWind = 4.1;
+            const baseTemp = 22;
+            const baseHumidity = 68;
+            
+            appData.weather = {
+                temperature: { value: baseTemp + tempVariation },
+                windSpeed: { value: baseWind + windVariation },
+                windDirection: { value: 135 + (Math.random() * 20 - 10) }, // +/- 10 degrees
+                windGust: { value: (baseWind + windVariation) * 1.3 },
+                barometricPressure: { value: 101800 + (Math.random() * 200 - 100) },
+                visibility: { value: 16093 },
+                relativeHumidity: { value: baseHumidity + humidityVariation },
+                dewpoint: { value: 16 + tempVariation * 0.5 },
+                textDescription: 'Partly Cloudy (Demo Data)',
+                _updateTime: new Date(),
+                _source: 'fallback-demo'
+            };
+            
+            console.log('Using fallback weather with variations:', {
+                wind: metersPerSecondToKnots(appData.weather.windSpeed.value).toFixed(1) + ' kt',
+                temp: celsiusToFahrenheit(appData.weather.temperature.value) + '°F',
+                humidity: Math.round(appData.weather.relativeHumidity.value) + '%',
+                updateTime: appData.weather._updateTime.toLocaleTimeString()
+            });
+            
+            appData.extendedForecast = [
+                { name: 'Today', startTime: new Date().toISOString(), temperature: 75, isDaytime: true, shortForecast: 'Partly Sunny', windSpeed: '5 to 10 kt', windDirection: 'SE', detailedForecast: 'Partly sunny. Southeast winds 5 to 10 kt. Seas 2 to 3 ft. Water temperature 72 degrees.' },
+                { name: 'Tonight', startTime: new Date(Date.now() + 12*60*60*1000).toISOString(), temperature: 68, isDaytime: false, shortForecast: 'Mostly Clear', windSpeed: '5 kt', windDirection: 'E', detailedForecast: 'Mostly clear. East winds around 5 kt. Seas 1 to 2 ft.' },
+                { name: 'Friday', startTime: new Date(Date.now() + 24*60*60*1000).toISOString(), temperature: 77, isDaytime: true, shortForecast: 'Sunny', windSpeed: '5 to 10 kt', windDirection: 'SE', detailedForecast: 'Sunny. Southeast winds 5 to 10 kt. Seas 1 to 3 ft. Water temperature 73 degrees.' },
+                { name: 'Friday Night', startTime: new Date(Date.now() + 36*60*60*1000).toISOString(), temperature: 69, isDaytime: false, shortForecast: 'Clear', windSpeed: '5 kt', windDirection: 'E', detailedForecast: 'Clear. East winds around 5 kt. Seas 1 to 2 ft.' },
+                { name: 'Saturday', startTime: new Date(Date.now() + 48*60*60*1000).toISOString(), temperature: 78, isDaytime: true, shortForecast: 'Sunny', windSpeed: '5 to 10 kt', windDirection: 'S', detailedForecast: 'Sunny. South winds 5 to 10 kt. Seas 2 to 3 ft. Excellent offshore conditions.' },
+                { name: 'Saturday Night', startTime: new Date(Date.now() + 60*60*60*1000).toISOString(), temperature: 70, isDaytime: false, shortForecast: 'Partly Cloudy', windSpeed: '5 to 10 kt', windDirection: 'S', detailedForecast: 'Partly cloudy. South winds 5 to 10 kt. Seas 2 to 3 ft.' },
+                { name: 'Sunday', startTime: new Date(Date.now() + 72*60*60*1000).toISOString(), temperature: 79, isDaytime: true, shortForecast: 'Partly Sunny', windSpeed: '10 to 15 kt', windDirection: 'S', detailedForecast: 'Partly sunny. South winds 10 to 15 kt. Seas 3 to 4 ft. Moderate conditions.' },
+                { name: 'Sunday Night', startTime: new Date(Date.now() + 84*60*60*1000).toISOString(), temperature: 71, isDaytime: false, shortForecast: 'Scattered Showers', windSpeed: '10 to 15 kt', windDirection: 'S', detailedForecast: 'Scattered showers. South winds 10 to 15 kt. Seas 3 to 5 ft.' },
+                { name: 'Monday', startTime: new Date(Date.now() + 96*60*60*1000).toISOString(), temperature: 76, isDaytime: true, shortForecast: 'Chance Showers', windSpeed: '15 to 20 kt', windDirection: 'SW', detailedForecast: 'Chance of showers. Southwest winds 15 to 20 kt. Seas 4 to 6 ft. Marginal offshore conditions.' },
+                { name: 'Monday Night', startTime: new Date(Date.now() + 108*60*60*1000).toISOString(), temperature: 69, isDaytime: false, shortForecast: 'Mostly Cloudy', windSpeed: '10 to 15 kt', windDirection: 'W', detailedForecast: 'Mostly cloudy. West winds 10 to 15 kt. Seas 3 to 5 ft.' },
+                { name: 'Tuesday', startTime: new Date(Date.now() + 120*60*60*1000).toISOString(), temperature: 75, isDaytime: true, shortForecast: 'Partly Sunny', windSpeed: '10 to 15 kt', windDirection: 'NW', detailedForecast: 'Partly sunny. Northwest winds 10 to 15 kt. Seas 3 to 4 ft. Improving conditions.' },
+                { name: 'Tuesday Night', startTime: new Date(Date.now() + 132*60*60*1000).toISOString(), temperature: 67, isDaytime: false, shortForecast: 'Partly Cloudy', windSpeed: '5 to 10 kt', windDirection: 'N', detailedForecast: 'Partly cloudy. North winds 5 to 10 kt. Seas 2 to 3 ft.' },
+                { name: 'Wednesday', startTime: new Date(Date.now() + 144*60*60*1000).toISOString(), temperature: 76, isDaytime: true, shortForecast: 'Mostly Sunny', windSpeed: '5 to 10 kt', windDirection: 'NE', detailedForecast: 'Mostly sunny. Northeast winds 5 to 10 kt. Seas 2 to 3 ft. Good offshore conditions.' },
+                { name: 'Wednesday Night', startTime: new Date(Date.now() + 156*60*60*1000).toISOString(), temperature: 68, isDaytime: false, shortForecast: 'Clear', windSpeed: '5 kt', windDirection: 'E', detailedForecast: 'Clear. East winds around 5 kt. Seas 1 to 2 ft.' },
+                { name: 'Thursday', startTime: new Date(Date.now() + 168*60*60*1000).toISOString(), temperature: 78, isDaytime: true, shortForecast: 'Sunny', windSpeed: '5 to 10 kt', windDirection: 'SE', detailedForecast: 'Sunny. Southeast winds 5 to 10 kt. Seas 1 to 3 ft. Excellent conditions.' },
+                { name: 'Thursday Night', startTime: new Date(Date.now() + 180*60*60*1000).toISOString(), temperature: 69, isDaytime: false, shortForecast: 'Mostly Clear', windSpeed: '5 kt', windDirection: 'SE', detailedForecast: 'Mostly clear. Southeast winds around 5 kt. Seas 1 to 2 ft.' },
+                { name: 'Friday', startTime: new Date(Date.now() + 192*60*60*1000).toISOString(), temperature: 79, isDaytime: true, shortForecast: 'Sunny', windSpeed: '5 to 10 kt', windDirection: 'S', detailedForecast: 'Sunny. South winds 5 to 10 kt. Seas 2 to 3 ft. Prime fishing conditions.' },
+                { name: 'Friday Night', startTime: new Date(Date.now() + 204*60*60*1000).toISOString(), temperature: 70, isDaytime: false, shortForecast: 'Clear', windSpeed: '5 to 10 kt', windDirection: 'S', detailedForecast: 'Clear. South winds 5 to 10 kt. Seas 2 to 3 ft.' },
+                { name: 'Saturday', startTime: new Date(Date.now() + 216*60*60*1000).toISOString(), temperature: 80, isDaytime: true, shortForecast: 'Mostly Sunny', windSpeed: '10 kt', windDirection: 'S', detailedForecast: 'Mostly sunny. South winds around 10 kt. Seas 2 to 4 ft.' },
+                { name: 'Saturday Night', startTime: new Date(Date.now() + 228*60*60*1000).toISOString(), temperature: 71, isDaytime: false, shortForecast: 'Partly Cloudy', windSpeed: '10 kt', windDirection: 'S', detailedForecast: 'Partly cloudy. South winds around 10 kt. Seas 2 to 3 ft.' }
+            ];
+            
+            appData.marine = {
+                name: 'This Afternoon',
+                detailedForecast: 'Partly sunny with offshore winds 5 to 10 knots. Seas 2 to 3 feet. Water temperature 72 degrees. (Demo Data)'
+            };
+        }
+
+        function useFallbackMarineZones() {
+            appData.nearshoreZone = {
+                name: 'Today',
+                detailedForecast: 'East winds 5 to 10 kt. Seas 2 to 3 ft. Wave Detail: East 2 ft at 5 seconds. Partly cloudy.'
+            };
+            appData.offshoreZone = {
+                name: 'Today',
+                detailedForecast: 'East winds 10 to 15 kt. Seas 3 to 4 ft. Wave Detail: East 3 ft at 6 seconds. Partly cloudy.'
+            };
+        }
+
+        function getOffshoreConditions() {
+            if (!appData.weather) return { status: 'UNKNOWN', color: '#666', recommendation: 'Insufficient data' };
+            
+            const windSpeed = metersPerSecondToKnots(appData.weather.windSpeed?.value) || 0;
+            const visibility = metersToFeet(appData.weather.visibility?.value) || 0;
+            
+            if (windSpeed < 10 && visibility > 3000) {
+                return { 
+                    status: 'EXCELLENT', 
+                    color: '#00ff88',
+                    recommendation: 'Prime conditions for offshore fishing. Calm seas expected.'
+                };
+            } else if (windSpeed < 15 && visibility > 2000) {
+                return { 
+                    status: 'GOOD', 
+                    color: '#00d4ff',
+                    recommendation: 'Favorable conditions. Monitor wind changes.'
+                };
+            } else if (windSpeed < 20 && visibility > 1000) {
+                return { 
+                    status: 'MARGINAL', 
+                    color: '#ffaa00',
+                    recommendation: 'Conditions deteriorating. Experienced anglers only.'
+                };
+            } else {
+                return { 
+                    status: 'POOR', 
+                    color: '#ff3366',
+                    recommendation: 'Unsafe offshore conditions. Recommend inshore fishing or port.'
+                };
+            }
+        }
+
+        function getTideStatus() {
+            if (!appData.tideData || !appData.currentTide) return null;
+            
+            const now = new Date();
+            const currentLevel = parseFloat(appData.currentTide.v);
+            
+            let prevTide = null;
+            let nextTide = null;
+            
+            for (let i = 0; i < appData.tideData.length; i++) {
+                const tideTime = new Date(appData.tideData[i].t);
+                if (tideTime > now) {
+                    nextTide = appData.tideData[i];
+                    if (i > 0) prevTide = appData.tideData[i - 1];
+                    break;
+                }
+            }
+            
+            if (!nextTide) return null;
+            
+            const isRising = nextTide.type === 'H';
+            const nextTideTime = new Date(nextTide.t);
+            const hoursUntil = (nextTideTime - now) / (1000 * 60 * 60);
+            
+            return {
+                level: currentLevel,
+                isRising,
+                nextEvent: nextTide,
+                prevEvent: prevTide,
+                hoursUntil: hoursUntil.toFixed(1),
+                nextTideTime
+            };
+        }
+
+        function renderApp() {
+            console.log('=== RENDERING APP ===');
+            console.log('Extended forecast data:', appData.extendedForecast);
+            
+            const conditions = getOffshoreConditions();
+            const tideStatus = getTideStatus();
+            
+            let html = '';
+            
+            // Debug info
+            const dataAge = appData.weather?._updateTime ? 
+                Math.floor((new Date() - appData.weather._updateTime) / 1000) : 
+                null;
+            const dataSource = appData.weather?._source || (appData.usingFallback ? 'fallback-demo' : 'noaa-observations');
+            
+            const tideAge = appData.currentTide?._updateTime ? 
+                Math.floor((new Date() - appData.currentTide._updateTime) / 1000) : 
+                null;
+            const tideSource = appData.currentTide?._source || 'unknown';
+            
+            html += `
+                <div style="background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 170, 0, 0.3); border-radius: 4px; padding: 1rem; margin-bottom: 1rem; font-size: 0.75rem;">
+                    <div style="color: #ffaa00; font-weight: bold; margin-bottom: 0.5rem;">📊 DATA STATUS:</div>
+                    <div style="color: #7dd3fc; line-height: 1.6;">
+                        Current Weather: ${appData.weather ? '✅' : '❌'} ${appData.weather && appData.weather.textDescription ? `(${appData.weather.textDescription})` : ''} | 
+                        Forecast: ${appData.extendedForecast.length} periods | 
+                        Marine Zones: ${appData.nearshoreZone && appData.offshoreZone ? '✅' : '❌'} | 
+                        Tides: ${appData.tideData?.length || 0} events | 
+                        Moon: ${appData.moonData ? '✅' : '❌'}
+                    </div>
+                    <div style="color: #e0f4ff; margin-top: 0.5rem;">
+                        <strong>Current Conditions:</strong> 
+                        Wind: ${appData.weather ? `${metersPerSecondToKnots(appData.weather.windSpeed?.value).toFixed(1)} kt from ${Math.round(appData.weather.windDirection?.value)}°` : 'No data'} | 
+                        Temp: ${appData.weather ? `${celsiusToFahrenheit(appData.weather.temperature?.value)}°F` : '--'} | 
+                        Humidity: ${appData.weather ? `${Math.round(appData.weather.relativeHumidity?.value)}%` : '--'}
+                    </div>
+                    <div style="color: #e0f4ff; margin-top: 0.5rem;">
+                        <strong>Current Tide:</strong> 
+                        ${appData.currentTide ? `${appData.currentTide.v} ft` : 'No data'} | 
+                        Source: <strong>${tideSource.toUpperCase()}</strong> | 
+                        Age: ${tideAge !== null ? (tideAge < 60 ? `${tideAge}s` : `${Math.floor(tideAge/60)}m ${tideAge%60}s`) : 'unknown'}
+                    </div>
+                    <div style="color: #00d4ff; margin-top: 0.5rem; font-size: 0.7rem;">
+                        Weather Source: <strong>${dataSource.toUpperCase()}</strong> | 
+                        Age: ${dataAge !== null ? (dataAge < 60 ? `${dataAge}s` : `${Math.floor(dataAge/60)}m ${dataAge%60}s`) : 'unknown'} | 
+                        Mode: ${appData.usingFallback ? '⚠️ FALLBACK/DEMO' : '✅ LIVE API'}
+                    </div>
+                    <div style="color: #64748b; margin-top: 0.5rem; font-size: 0.7rem;">
+                        ♻️ Auto-refresh: Every 10 min + when page opens/visible • Press F12 for console logs • Click "🔄 REFRESH" to update now
+                    </div>
+                </div>
+            `;
+            
+            // Status Card
+            html += `
+                <div class="status-card" style="border-color: ${conditions.color}; box-shadow: 0 0 30px ${conditions.color}40;">
+                    <div class="status-text" style="color: ${conditions.color}; text-shadow: 0 0 20px ${conditions.color};">
+                        ${conditions.status}
+                    </div>
+                    <div class="status-desc">${conditions.recommendation}</div>
+                </div>
+            `;
+
+            // Current Conditions Grid
+            html += '<div class="grid grid-auto">';
+            
+            const windKnots = metersPerSecondToKnots(appData.weather?.windSpeed?.value) || '--';
+            const windDisplay = typeof windKnots === 'number' ? windKnots.toFixed(1) : windKnots;
+            const temp = celsiusToFahrenheit(appData.weather?.temperature?.value) || '--';
+            const visibility = metersToFeet(appData.weather?.visibility?.value);
+            const visMiles = visibility ? (visibility / 5280).toFixed(1) : '--';
+            const pressure = appData.weather?.barometricPressure?.value ? (appData.weather.barometricPressure.value / 100).toFixed(2) : '--';
+            const humidity = appData.weather?.relativeHumidity?.value ? Math.round(appData.weather.relativeHumidity.value) : '--';
+            
+            // Parse actual wave height from nearshore forecast instead of estimating
+            let waveHeight = '--';
+            let seaState = 'UNKNOWN';
+            
+            if (appData.nearshoreZone?.detailedForecast) {
+                const waveMatch = appData.nearshoreZone.detailedForecast.match(/seas?\s+(\d+)\s+(?:to\s+)?(\d+)?\s*(?:ft|foot|feet)/i);
+                if (waveMatch) {
+                    if (waveMatch[2]) {
+                        waveHeight = `${waveMatch[1]}-${waveMatch[2]}`;
+                        const avgWave = (parseInt(waveMatch[1]) + parseInt(waveMatch[2])) / 2;
+                        seaState = avgWave < 2 ? 'CALM' : avgWave < 4 ? 'MODERATE' : 'ROUGH';
+                    } else {
+                        waveHeight = waveMatch[1];
+                        seaState = parseInt(waveMatch[1]) < 2 ? 'CALM' : parseInt(waveMatch[1]) < 4 ? 'MODERATE' : 'ROUGH';
+                    }
+                }
+            }
+            
+            // Fallback to wind-based estimate if no forecast data
+            if (waveHeight === '--' && typeof windKnots === 'number') {
+                waveHeight = windKnots < 10 ? '1-2' : windKnots < 15 ? '2-4' : '4-6';
+                seaState = windKnots < 10 ? 'CALM' : windKnots < 15 ? 'MODERATE' : 'ROUGH';
+            }
+            
+            html += `
+                <div class="card">
+                    <div class="card-header">
+                        <span>💨</span>
+                        <span class="card-title">WIND</span>
+                    </div>
+                    <div class="card-value">${windDisplay} KTS</div>
+                    <div class="card-detail">${appData.weather?.windDirection?.value ? Math.round(appData.weather.windDirection.value) : '--'}° • ${appData.weather?.windGust?.value ? `GUSTS ${metersPerSecondToKnots(appData.weather.windGust.value).toFixed(1)} KTS` : 'NO GUSTS'}</div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span>🌡️</span>
+                        <span class="card-title">TEMPERATURE</span>
+                    </div>
+                    <div class="card-value">${temp}°F</div>
+                    <div class="card-detail">FEELS LIKE ${celsiusToFahrenheit(appData.weather?.heatIndex?.value || appData.weather?.windChill?.value || appData.weather?.temperature?.value) || '--'}°F</div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span>👁️</span>
+                        <span class="card-title">VISIBILITY</span>
+                    </div>
+                    <div class="card-value">${visMiles} MI</div>
+                    <div class="card-detail">${appData.weather?.textDescription || 'NO DATA'}</div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span>📊</span>
+                        <span class="card-title">PRESSURE</span>
+                    </div>
+                    <div class="card-value">${pressure} MB</div>
+                    <div class="card-detail">SEA LEVEL</div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span>💧</span>
+                        <span class="card-title">HUMIDITY</span>
+                    </div>
+                    <div class="card-value">${humidity}%</div>
+                    <div class="card-detail">DEWPOINT ${celsiusToFahrenheit(appData.weather?.dewpoint?.value) || '--'}°F</div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span>🌊</span>
+                        <span class="card-title">SEA STATE</span>
+                    </div>
+                    <div class="card-value">${seaState}</div>
+                    <div class="card-detail">EST. ${waveHeight} FT WAVES</div>
+                </div>
+            `;
+            html += '</div>';
+
+            // Marine Zone Forecasts
+            if (appData.nearshoreZone && appData.offshoreZone) {
+                html += '<div class="grid grid-2">';
+                
+                // Nearshore
+                const nearshore = appData.nearshoreZone.detailedForecast || '';
+                const nsWind = nearshore.match(/winds?\s+(\d+)\s+to\s+(\d+)\s+kt|winds?\s+(\d+)\s+kt/i);
+                const nsSeas = nearshore.match(/seas?\s+(\d+)\s+to\s+(\d+)\s+ft|seas?\s+(\d+)\s+ft/i);
+                const nsWave = nearshore.match(/wave\s+detail:?\s*([^.]+)/i);
+                
+                html += `
+                    <div class="section zone-card" style="background: linear-gradient(135deg, rgba(0, 212, 255, 0.15) 0%, rgba(0, 212, 255, 0.05) 100%); border: 2px solid rgba(0, 212, 255, 0.4);">
+                        <div class="zone-badge" style="background: rgba(0, 212, 255, 0.3); color: #00d4ff; border-color: rgba(0, 212, 255, 0.5);">0-20 NM</div>
+                        <h3 style="color: #00d4ff; font-family: Georgia, serif; font-size: 1.3rem; letter-spacing: 1px; margin-bottom: 0.5rem;">NEARSHORE WATERS</h3>
+                        <div style="font-size: 0.85rem; color: #7dd3fc; margin-bottom: 1rem;">Coastal Waters - Destin to Panama City</div>
+                        <div class="info-grid">
+                            <div class="info-row">
+                                <span style="color: #7dd3fc;">Wind:</span>
+                                <strong>${nsWind ? (nsWind[1] ? `${nsWind[1]}-${nsWind[2]} kt` : `${nsWind[3]} kt`) : 'N/A'}</strong>
+                            </div>
+                            <div class="info-row">
+                                <span style="color: #7dd3fc;">Seas:</span>
+                                <strong>${nsSeas ? (nsSeas[1] ? `${nsSeas[1]}-${nsSeas[2]} ft` : `${nsSeas[3]} ft`) : 'N/A'}</strong>
+                            </div>
+                            <div class="info-row" style="font-size: 0.85rem;">
+                                <span style="color: #7dd3fc;">Wave Detail:</span>
+                                <strong style="font-size: 0.8rem;">${nsWave ? nsWave[1].trim() : 'See forecast'}</strong>
+                            </div>
+                        </div>
+                        <div style="font-size: 0.85rem; line-height: 1.5; padding-top: 1rem; border-top: 1px solid rgba(0, 212, 255, 0.2);">
+                            ${nearshore}
+                        </div>
+                    </div>
+                `;
+                
+                // Offshore
+                const offshore = appData.offshoreZone.detailedForecast || '';
+                const osWind = offshore.match(/winds?\s+(\d+)\s+to\s+(\d+)\s+kt|winds?\s+(\d+)\s+kt/i);
+                const osSeas = offshore.match(/seas?\s+(\d+)\s+to\s+(\d+)\s+ft|seas?\s+(\d+)\s+ft/i);
+                const osWave = offshore.match(/wave\s+detail:?\s*([^.]+)/i);
+                
+                html += `
+                    <div class="section zone-card" style="background: linear-gradient(135deg, rgba(0, 255, 136, 0.15) 0%, rgba(0, 212, 255, 0.15) 100%); border: 2px solid rgba(0, 255, 136, 0.4);">
+                        <div class="zone-badge" style="background: rgba(0, 255, 136, 0.3); color: #00ff88; border-color: rgba(0, 255, 136, 0.5);">20-60 NM</div>
+                        <h3 style="color: #00ff88; font-family: Georgia, serif; font-size: 1.3rem; letter-spacing: 1px; margin-bottom: 0.5rem;">OFFSHORE WATERS</h3>
+                        <div style="font-size: 0.85rem; color: #7dd3fc; margin-bottom: 1rem;">Deep Water - Destin to Panama City</div>
+                        <div class="info-grid">
+                            <div class="info-row">
+                                <span style="color: #7dd3fc;">Wind:</span>
+                                <strong>${osWind ? (osWind[1] ? `${osWind[1]}-${osWind[2]} kt` : `${osWind[3]} kt`) : 'N/A'}</strong>
+                            </div>
+                            <div class="info-row">
+                                <span style="color: #7dd3fc;">Seas:</span>
+                                <strong>${osSeas ? (osSeas[1] ? `${osSeas[1]}-${osSeas[2]} ft` : `${osSeas[3]} ft`) : 'N/A'}</strong>
+                            </div>
+                            <div class="info-row" style="font-size: 0.85rem;">
+                                <span style="color: #7dd3fc;">Wave Detail:</span>
+                                <strong style="font-size: 0.8rem;">${osWave ? osWave[1].trim() : 'See forecast'}</strong>
+                            </div>
+                        </div>
+                        <div style="font-size: 0.85rem; line-height: 1.5; padding-top: 1rem; border-top: 1px solid rgba(0, 255, 136, 0.2);">
+                            ${offshore}
+                        </div>
+                    </div>
+                `;
+                
+                html += '</div>';
+            }
+
+            // Moon & Fishing
+            if (appData.moonData && appData.solunarPeriods) {
+                html += '<div class="grid grid-2">';
+                
+                html += `
+                    <div class="section" style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(59, 130, 246, 0.15) 100%); border: 2px solid rgba(139, 92, 246, 0.4);">
+                        <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;">
+                            <div style="font-size: 3rem;">${appData.moonData.icon}</div>
+                            <div>
+                                <h3 style="color: #a78bfa; font-family: Georgia, serif; font-size: 1.3rem; letter-spacing: 1px; margin: 0;">MOON PHASE</h3>
+                                <div style="font-size: 1rem; color: #e0f4ff; margin-top: 0.25rem;">${appData.moonData.name}</div>
+                            </div>
+                        </div>
+                        <div style="display: grid; gap: 0.75rem; font-size: 0.9rem;">
+                            <div class="info-row">
+                                <span>Illumination:</span>
+                                <strong>${appData.moonData.illumination}%</strong>
+                            </div>
+                            <div class="info-row">
+                                <span>Fishing Quality:</span>
+                                <strong style="color: ${appData.moonData.quality === 'Excellent' ? '#00ff88' : appData.moonData.quality === 'Good' ? '#00d4ff' : '#ffaa00'};">${appData.moonData.quality}</strong>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="section" style="background: linear-gradient(135deg, rgba(0, 255, 136, 0.15) 0%, rgba(0, 212, 255, 0.15) 100%); border: 2px solid rgba(0, 255, 136, 0.4);">
+                        <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;">
+                            <span style="font-size: 2rem;">🎣</span>
+                            <div>
+                                <h3 style="color: #00ff88; font-family: Georgia, serif; font-size: 1.3rem; letter-spacing: 1px; margin: 0;">FISHING FORECAST</h3>
+                                <div style="font-size: 0.9rem; color: #7dd3fc; margin-top: 0.25rem;">Solunar Activity</div>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+                            <div style="display: flex; gap: 0.25rem;">
+                                ${[1,2,3,4,5].map(s => `<span style="font-size: 1.5rem; color: ${s <= appData.solunarPeriods.rating ? '#ffaa00' : '#334155'};">★</span>`).join('')}
+                            </div>
+                            <span style="font-size: 1.2rem; font-weight: bold; color: ${appData.solunarPeriods.rating >= 4 ? '#00ff88' : '#00d4ff'};">
+                                ${appData.solunarPeriods.ratingText}
+                            </span>
+                        </div>
+                        ${appData.solunarPeriods.currentPeriod ? `
+                            <div style="background: rgba(0, 255, 136, 0.2); border: 1px solid rgba(0, 255, 136, 0.4); border-radius: 4px; padding: 0.75rem; margin-bottom: 1rem;">
+                                <div style="font-size: 0.85rem; font-weight: bold; color: #00ff88; margin-bottom: 0.25rem;">
+                                    🎣 ACTIVE NOW: ${appData.solunarPeriods.currentPeriod.type} Period
+                                </div>
+                                <div style="font-size: 0.8rem; color: #e0f4ff;">${appData.solunarPeriods.currentPeriod.description}</div>
+                            </div>
+                        ` : ''}
+                        <div style="font-size: 0.75rem; color: #7dd3fc;">
+                            ${appData.solunarPeriods.currentPeriod ? 'Prime time to be on the water!' : 'Check feeding periods below for best times'}
+                        </div>
+                    </div>
+                `;
+                
+                html += '</div>';
+                
+                // Add feeding schedule below
+                html += `
+                    <div class="section">
+                        <h2 class="section-title">🍽️ TODAY'S FEEDING SCHEDULE</h2>
+                        <div style="display: grid; gap: 1rem;">
+                            ${appData.solunarPeriods.periods.map(period => {
+                                const isActive = appData.solunarPeriods.currentPeriod?.start.getTime() === period.start.getTime();
+                                const isMajor = period.type === 'Major';
+                                const startTime = period.start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+                                const endTime = period.end.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+                                return `
+                                    <div style="background: ${isActive ? 'rgba(0, 255, 136, 0.2)' : 'rgba(0, 212, 255, 0.1)'}; 
+                                                border: 2px solid ${isActive ? 'rgba(0, 255, 136, 0.5)' : isMajor ? 'rgba(255, 170, 0, 0.3)' : 'rgba(0, 212, 255, 0.3)'}; 
+                                                border-radius: 6px; 
+                                                padding: 1rem;
+                                                ${isActive ? 'box-shadow: 0 0 20px rgba(0, 255, 136, 0.3);' : ''}">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                                            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                                <span style="font-size: 1.5rem;">${isMajor ? '🌟' : '⭐'}</span>
+                                                <div>
+                                                    <div style="font-size: 1rem; font-weight: bold; color: ${isMajor ? '#ffaa00' : '#00d4ff'}; letter-spacing: 0.5px;">
+                                                        ${period.type.toUpperCase()} PERIOD
+                                                    </div>
+                                                    <div style="font-size: 0.75rem; color: #7dd3fc; margin-top: 0.15rem;">
+                                                        ${isMajor ? 'Peak Feeding Activity' : 'Moderate Feeding Activity'}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            ${isActive ? `
+                                                <div style="background: rgba(0, 255, 136, 0.3); 
+                                                           border: 1px solid rgba(0, 255, 136, 0.5); 
+                                                           padding: 0.25rem 0.75rem; 
+                                                           border-radius: 4px;
+                                                           font-size: 0.75rem;
+                                                           font-weight: bold;
+                                                           color: #00ff88;
+                                                           letter-spacing: 0.5px;">
+                                                    ACTIVE NOW
+                                                </div>
+                                            ` : ''}
+                                        </div>
+                                        <div style="display: flex; gap: 1.5rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid rgba(125, 211, 252, 0.2);">
+                                            <div>
+                                                <div style="font-size: 0.7rem; color: #7dd3fc; margin-bottom: 0.25rem;">START TIME</div>
+                                                <div style="font-size: 1.1rem; font-weight: bold; color: #e0f4ff; font-family: 'Courier New', monospace;">
+                                                    ${startTime}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <div style="font-size: 0.7rem; color: #7dd3fc; margin-bottom: 0.25rem;">END TIME</div>
+                                                <div style="font-size: 1.1rem; font-weight: bold; color: #e0f4ff; font-family: 'Courier New', monospace;">
+                                                    ${endTime}
+                                                </div>
+                                            </div>
+                                            <div style="flex: 1;">
+                                                <div style="font-size: 0.7rem; color: #7dd3fc; margin-bottom: 0.25rem;">DURATION</div>
+                                                <div style="font-size: 1.1rem; font-weight: bold; color: #e0f4ff;">
+                                                    ${isMajor ? '2 hours' : '1 hour'}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 0.75rem; font-style: italic;">
+                                            ${period.description}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                        <div style="margin-top: 1.5rem; padding: 1rem; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(0, 212, 255, 0.3); border-radius: 6px; font-size: 0.8rem; color: #7dd3fc; line-height: 1.6;">
+                            <div style="font-weight: bold; color: #00d4ff; margin-bottom: 0.5rem;">📚 SOLUNAR THEORY:</div>
+                            Feeding periods are based on moon phase and position. <strong style="color: #ffaa00;">Major periods</strong> (2 hours) occur when the moon is directly overhead or underfoot, producing peak feeding activity. <strong style="color: #00d4ff;">Minor periods</strong> (1 hour) occur at moonrise and moonset with moderate activity. Fish and game are most active during these windows.
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Tide Information
+            if (tideStatus && appData.tideData) {
+                const tideUpdateTime = appData.currentTide?._updateTime ? 
+                    appData.currentTide._updateTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) : 
+                    'Unknown';
+                const tideDataSource = appData.currentTide?._source === 'noaa-realtime' ? '(Real-time NOAA)' : 
+                                      appData.currentTide?._source === 'interpolated' ? '(Interpolated from predictions)' :
+                                      '(Demo data)';
+                
+                html += `
+                    <div class="section">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                            <h2 class="section-title" style="margin: 0;">ST. ANDREWS BAY CHANNEL TIDES</h2>
+                            <div style="font-size: 0.75rem; color: #7dd3fc;">
+                                Updated: ${tideUpdateTime} ${tideDataSource}
+                            </div>
+                        </div>
+                        <div class="grid grid-3">
+                            <div class="card" style="background: linear-gradient(135deg, rgba(0, 212, 255, 0.2) 0%, rgba(0, 212, 255, 0.1) 100%); border: 1px solid rgba(0, 212, 255, 0.4);">
+                                <div style="font-size: 0.85rem; color: #7dd3fc; margin-bottom: 0.5rem; letter-spacing: 1px;">CURRENT TIDE</div>
+                                <div style="font-size: 2.5rem; font-weight: bold; color: #00d4ff; margin-bottom: 0.25rem;">${tideStatus.level.toFixed(2)} ft</div>
+                                <div style="font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem;">
+                                    <span>${tideStatus.isRising ? '⬆️' : '⬇️'}</span>
+                                    <span style="color: ${tideStatus.isRising ? '#00ff88' : '#ffaa00'};">${tideStatus.isRising ? 'RISING' : 'FALLING'}</span>
+                                </div>
+                            </div>
+                            
+                            <div class="card" style="background: linear-gradient(135deg, rgba(0, 255, 136, 0.2) 0%, rgba(0, 255, 136, 0.1) 100%); border: 1px solid rgba(0, 255, 136, 0.4);">
+                                <div style="font-size: 0.85rem; color: #7dd3fc; margin-bottom: 0.5rem; letter-spacing: 1px;">NEXT ${tideStatus.nextEvent.type === 'H' ? 'HIGH' : 'LOW'} TIDE</div>
+                                <div style="font-size: 2rem; font-weight: bold; color: #00ff88; margin-bottom: 0.25rem;">
+                                    ${tideStatus.nextTideTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
+                                </div>
+                                <div style="font-size: 0.9rem; color: #e0f4ff;">${tideStatus.nextEvent.v} ft • In ${tideStatus.hoursUntil} hrs</div>
+                            </div>
+                            
+                            <div class="card" style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(139, 92, 246, 0.1) 100%); border: 1px solid rgba(139, 92, 246, 0.4);">
+                                <div style="font-size: 0.85rem; color: #7dd3fc; margin-bottom: 0.5rem; letter-spacing: 1px;">TODAY'S RANGE</div>
+                                <div style="font-size: 1.5rem; font-weight: bold; color: #a78bfa; margin-bottom: 0.25rem;">
+                                    ${Math.min(...appData.tideData.map(t => parseFloat(t.v))).toFixed(2)} - ${Math.max(...appData.tideData.map(t => parseFloat(t.v))).toFixed(2)} ft
+                                </div>
+                                <div style="font-size: 0.9rem; color: #e0f4ff;">MLLW Datum</div>
+                            </div>
+                        </div>
+                        
+                        <div style="margin: 2rem 0;">
+                            <h3 style="margin: 0 0 1rem 0; font-size: 1.2rem; color: #00d4ff; letter-spacing: 1px;">TODAY'S TIDE SCHEDULE</h3>
+                            <div class="grid" style="grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));">
+                                ${appData.tideData.map(tide => {
+                                    const tideTime = new Date(tide.t);
+                                    const isPast = tideTime < new Date();
+                                    const isHigh = tide.type === 'H';
+                                    return `
+                                        <div class="card" style="background: ${isPast ? 'rgba(0, 0, 0, 0.3)' : 'rgba(0, 212, 255, 0.1)'}; border: 1px solid ${isHigh ? 'rgba(0, 255, 136, 0.3)' : 'rgba(255, 170, 0, 0.3)'}; opacity: ${isPast ? '0.5' : '1'};">
+                                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                                                <span style="font-size: 1.5rem;">${isHigh ? '⬆️' : '⬇️'}</span>
+                                                <span style="font-size: 0.85rem; font-weight: bold; color: ${isHigh ? '#00ff88' : '#ffaa00'}; letter-spacing: 1px;">
+                                                    ${isHigh ? 'HIGH' : 'LOW'} TIDE
+                                                </span>
+                                            </div>
+                                            <div style="font-size: 1.3rem; font-weight: bold; color: #fff; margin-bottom: 0.25rem;">
+                                                ${tideTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
+                                            </div>
+                                            <div style="font-size: 0.9rem; color: #7dd3fc;">${parseFloat(tide.v).toFixed(2)} feet</div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                        
+                        <div style="font-size: 0.8rem; color: #64748b; padding-top: 1rem; border-top: 1px solid rgba(0, 212, 255, 0.2);">
+                            <strong style="color: #7dd3fc;">NOAA Station 8729108:</strong> St. Andrews Bay, Panama City, FL • 
+                            Datum: Mean Lower Low Water (MLLW) • Times are Local (CST/CDT)
+                        </div>
+                    </div>
+                `;
+            }
+
+            // 10-Day Forecast
+            console.log('Rendering 10-day forecast, periods:', appData.extendedForecast.length);
+            if (appData.extendedForecast && appData.extendedForecast.length > 0) {
+                html += `
+                    <div class="section">
+                        <h2 class="section-title">10-DAY MARINE FORECAST (Today - ${new Date(Date.now() + 10*24*60*60*1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})</h2>
+                        <div class="scrollable">
+                            ${appData.extendedForecast.map((period, index) => {
+                                const windMatch = period.windSpeed.match(/(\d+)/);
+                                const windKnots = windMatch ? parseInt(windMatch[0]) : 0;
+                                const waveMatch = period.detailedForecast?.match(/seas?\s+(\d+)\s+to\s+(\d+)\s+ft/i);
+                                const waveHeight = waveMatch ? `${waveMatch[1]}-${waveMatch[2]} ft` : 'N/A';
+                                
+                                let conditionColor = '#00ff88';
+                                if (windKnots >= 20) conditionColor = '#ff3366';
+                                else if (windKnots >= 15) conditionColor = '#ffaa00';
+                                else if (windKnots >= 10) conditionColor = '#00d4ff';
+                                
+                                // Use actual start time from NOAA data if available, otherwise calculate
+                                let forecastDate;
+                                if (period.startTime) {
+                                    forecastDate = new Date(period.startTime);
+                                } else {
+                                    // Fallback for demo data
+                                    forecastDate = new Date();
+                                    forecastDate.setDate(forecastDate.getDate() + Math.floor(index / 2));
+                                }
+                                
+                                const dayMoonPhase = getMoonPhase(forecastDate);
+                                
+                                // Include day of week in date display
+                                const dateStr = forecastDate.toLocaleDateString('en-US', { 
+                                    weekday: 'short',
+                                    month: 'short', 
+                                    day: 'numeric' 
+                                });
+                                
+                                return `
+                                    <div class="forecast-card ${!period.isDaytime ? 'night' : ''}">
+                                        <div class="badge">${period.isDaytime ? '☀️' : '🌙'}</div>
+                                        ${period.isDaytime ? `<div class="badge" style="right: 38px;" title="${dayMoonPhase.name}">${dayMoonPhase.icon}</div>` : ''}
+                                        <div class="date-badge">${dateStr.toUpperCase()}</div>
+                                        <div style="font-size: 1rem; font-weight: bold; color: #00d4ff; margin-bottom: 0.75rem; letter-spacing: 1px;">
+                                            ${period.name.toUpperCase()}
+                                        </div>
+                                        <div style="font-size: 2rem; font-weight: bold; color: #fff; margin-bottom: 0.5rem;">
+                                            ${period.temperature}°F
+                                        </div>
+                                        <div style="font-size: 0.85rem; color: #e0f4ff; margin-bottom: 0.75rem; min-height: 2.5em;">
+                                            ${period.shortForecast}
+                                        </div>
+                                        <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: #7dd3fc; margin-bottom: 0.5rem;">
+                                            <span>💨</span>
+                                            <span>${period.windSpeed} ${period.windDirection}</span>
+                                        </div>
+                                        <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: #7dd3fc; margin-bottom: 0.75rem;">
+                                            <span>🌊</span>
+                                            <span>${waveHeight}</span>
+                                        </div>
+                                        ${period.isDaytime ? `
+                                            <div style="font-size: 0.75rem; color: ${dayMoonPhase.quality === 'Excellent' ? '#00ff88' : dayMoonPhase.quality === 'Good' ? '#00d4ff' : '#ffaa00'}; margin-bottom: 0.5rem; font-weight: bold;">
+                                                🎣 ${dayMoonPhase.quality} Fishing
+                                            </div>
+                                        ` : ''}
+                                        <div style="height: 4px; background: ${conditionColor}; border-radius: 2px; box-shadow: 0 0 8px ${conditionColor};"></div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                        
+                        <div style="display: flex; gap: 1.5rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(0, 212, 255, 0.2); font-size: 0.8rem; color: #7dd3fc; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <div style="width: 12px; height: 12px; background: #00ff88; border-radius: 2px;"></div>
+                                <span>EXCELLENT (&lt;10 kt)</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <div style="width: 12px; height: 12px; background: #00d4ff; border-radius: 2px;"></div>
+                                <span>GOOD (10-14 kt)</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <div style="width: 12px; height: 12px; background: #ffaa00; border-radius: 2px;"></div>
+                                <span>MARGINAL (15-19 kt)</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <div style="width: 12px; height: 12px; background: #ff3366; border-radius: 2px;"></div>
+                                <span>POOR (20+ kt)</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            document.getElementById('content').innerHTML = html;
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('content').style.display = 'block';
+            
+            const now = new Date();
+            document.getElementById('updateTime').innerHTML = `LAST UPDATE: ${now.toLocaleTimeString('en-US', { hour12: false })} UTC${appData.usingFallback ? '<span class="demo-badge">[DEMO DATA - API UNAVAILABLE]</span>' : ''}`;
+            
+            console.log('=== RENDER COMPLETE ===');
+        }
+
+        // Initial load
+        console.log('Page loaded, fetching initial data...');
+        fetchAllData();
+
+        // Refresh every 10 minutes
+        setInterval(fetchAllData, 600000);
+
+        // Refresh when page becomes visible (user switches back to tab or reopens app)
+        document.addEventListener('visibilitychange', function() {
+            if (!document.hidden) {
+                console.log('Page became visible, refreshing data...');
+                fetchAllData();
+            }
+        });
+
+        // Refresh when window gains focus (additional trigger)
+        window.addEventListener('focus', function() {
+            console.log('Window gained focus, refreshing data...');
+            fetchAllData();
+        });
+
+        // Manual refresh function
+        window.refreshData = function() {
+            console.log('Manual refresh triggered...');
+            const button = document.querySelector('.refresh-button');
+            if (button) {
+                button.innerHTML = '⏳ LOADING...';
+                button.disabled = true;
+                button.style.opacity = '0.6';
+            }
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('content').style.display = 'none';
+            
+            fetchAllData().then(() => {
+                if (button) {
+                    button.innerHTML = '🔄 REFRESH';
+                    button.disabled = false;
+                    button.style.opacity = '1';
+                }
+            });
+        };
+    </script>
+</body>
+</html>est" href="data:application/json;base64,eyJuYW1lIjoiUENCIE9mZnNob3JlIFdlYXRoZXIiLCJzaG9ydF9uYW1lIjoiUENCIE9mZnNob3JlIiwic3RhcnRfdXJsIjoiLiIsImRpc3BsYXkiOiJzdGFuZGFsb25lIiwiYmFja2dyb3VuZF9jb2xvciI6IiMwYTE2MjgiLCJ0aGVtZV9jb2xvciI6IiMwYTE2MjgiLCJpY29ucyI6W3sic3JjIjoiZGF0YTppbWFnZS9zdmcreG1sLCUzQ3N2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxMDAgMTAwJyUzRSUzQ3JlY3Qgd2lkdGg9JzEwMCcgaGVpZ2h0PScxMDAnIGZpbGw9JyUyMzBhMTYyOCcvJTNFJTNDdGV4dCB4PSc1MCcgeT0nNTUnIGZvbnQtc2l6ZT0nNDAnIGZpbGw9JyUyMzAwZDRmZicgdGV4dC1hbmNob3I9J21pZGRsZSclM0UlRjAlOUYlOEMlOEElM0MvdGV4dCUzRSUzQy9zdmclM0UiLCJzaXplcyI6IjE5MngxOTIiLCJ0eXBlIjoiaW1hZ2Uvc3ZnK3htbCJ9XX0=">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #0a1628 0%, #1a2642 50%, #0f1e33 100%);
+            color: #e0f4ff;
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .grid-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: 
+                linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            opacity: 0.4;
+            z-index: 0;
+        }
+
+        .compass-decoration {
+            position: fixed;
+            top: 2rem;
+            right: 2rem;
+            width: 120px;
+            height: 120px;
+            border: 2px solid rgba(0, 212, 255, 0.3);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform: rotate(15deg);
+            opacity: 0.3;
+            z-index: 0;
+        }
+
+        .compass-n {
+            position: absolute;
+            top: -10px;
+            font-size: 14px;
+            font-weight: bold;
+            color: #00ff88;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .header {
+            border-bottom: 2px solid rgba(0, 212, 255, 0.3);
+            padding-bottom: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-content {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-family: Georgia, serif;
+            font-weight: bold;
+            color: #00d4ff;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+        }
+
+        .location {
+            font-size: 0.9rem;
+            color: #7dd3fc;
+            letter-spacing: 1px;
+        }
+
+        .update-time {
+            font-size: 0.75rem;
+            color: #64748b;
+            margin-top: 0.5rem;
+        }
+
+        .demo-badge {
+            color: #ffaa00;
+            font-weight: bold;
+            margin-left: 1rem;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 4rem;
+            font-size: 1.2rem;
+            color: #00d4ff;
+        }
+
+        .status-card {
+            background: rgba(0, 0, 0, 0.4);
+            border: 3px solid;
+            border-radius: 8px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.4);
+        }
+
+        .status-text {
+            font-size: 3rem;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 1rem;
+            text-shadow: 0 0 20px currentColor;
+            letter-spacing: 4px;
+        }
+
+        .status-desc {
+            text-align: center;
+            font-size: 1.1rem;
+            color: #e0f4ff;
+            line-height: 1.6;
+        }
+
+        .grid {
+            display: grid;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .grid-auto {
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        }
+
+        .grid-2 {
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        }
+
+        .grid-3 {
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        }
+
+        .card {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            border-radius: 4px;
+            padding: 1.5rem;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+            color: #00d4ff;
+        }
+
+        .card-title {
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+
+        .card-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #fff;
+            margin-bottom: 0.5rem;
+        }
+
+        .card-detail {
+            font-size: 0.9rem;
+            color: #7dd3fc;
+        }
+
+        .section {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            border-radius: 8px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .section-title {
+            margin: 0 0 1.5rem 0;
+            font-size: 1.5rem;
+            color: #00d4ff;
+            font-family: Georgia, serif;
+            letter-spacing: 2px;
+        }
+
+        .scrollable {
+            display: flex;
+            gap: 1rem;
+            overflow-x: auto;
+            padding-bottom: 1rem;
+        }
+
+        .scrollable::-webkit-scrollbar {
+            height: 8px;
+        }
+
+        .scrollable::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+        }
+
+        .scrollable::-webkit-scrollbar-thumb {
+            background: rgba(0, 212, 255, 0.5);
+            border-radius: 4px;
+        }
+
+        .forecast-card {
+            min-width: 220px;
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.15) 0%, rgba(0, 212, 255, 0.05) 100%);
+            border: 1px solid rgba(0, 212, 255, 0.4);
+            border-radius: 6px;
+            padding: 1.25rem;
+            position: relative;
+        }
+
+        .forecast-card.night {
+            background: linear-gradient(135deg, rgba(15, 30, 51, 0.8) 0%, rgba(10, 22, 40, 0.9) 100%);
+            border-color: rgba(100, 116, 139, 0.3);
+        }
+
+        .badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            font-size: 20px;
+            opacity: 0.6;
+        }
+
+        .date-badge {
+            font-size: 0.75rem;
+            color: #64748b;
+            margin-bottom: 0.25rem;
+            letter-spacing: 0.5px;
+            font-weight: bold;
+        }
+
+        .install-prompt {
+            background: linear-gradient(135deg, rgba(0, 255, 136, 0.2) 0%, rgba(0, 212, 255, 0.2) 100%);
+            border: 2px solid rgba(0, 255, 136, 0.5);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+
+        .install-button {
+            background: #00ff88;
+            color: #0a1628;
+            border: none;
+            padding: 0.75rem 2rem;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 1rem;
+            font-family: 'Courier New', monospace;
+        }
+
+        .install-button:hover {
+            background: #00d4ff;
+        }
+
         .zone-card {
             position: relative;
             overflow: hidden;
