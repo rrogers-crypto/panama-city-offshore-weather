@@ -1,1358 +1,583 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#0a1628">
-    <title>Panama City Offshore Weather & Fishing</title>
-    <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiUENCIE9mZnNob3JlIFdlYXRoZXIiLCJzaG9ydF9uYW1lIjoiUENCIE9mZnNob3JlIiwic3RhcnRfdXJsIjoiLiIsImRpc3BsYXkiOiJzdGFuZGFsb25lIiwiYmFja2dyb3VuZF9jb2xvciI6IiMwYTE2MjgiLCJ0aGVtZV9jb2xvciI6IiMwYTE2MjgiLCJvcmllbnRhdGlvbiI6InBvcnRyYWl0Iiwic2NvcGUiOiIuIiwiaWNvbnMiOlt7InNyYyI6ImRhdGE6aW1hZ2Uvc3ZnK3htbDtiYXNlNjQsUEhOMloyNTBYMlYyWW1GamN5QmpiR0Z6Y3kweExtQnliM1ZUZG1Gc2RXRjBhVzl1TG1GdWIzSnBlbWx2YjNSaGFIUmxjaTVsZUdGdGNHeGxMbU52YlM5Mlozand2YzNSNWJHVThjM0JoWTJWUGNtUnZibmt1TG1CeWIzVlRkbUZzZFdGMGFXOXUsInNpemVzIjoiMTkyeDE5MiIsInR5cGUiOiJpbWFnZS9zdmcreG1sIn1dLCJjYXRlZ29yaWVzIjpbIndlYXRoZXIiXX0=">
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1a2b">
+  <title>Marine Forecast — Panama City Beach</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #c8dce8;
+      --ink-muted: #6b8a9e;
+      --ink-faint: #3a5568;
+      --bg-deep: #0b1a2b;
+      --bg-card: #0f2236;
+      --bg-card-alt: #112842;
+      --border: #1c3a54;
+      --border-bright: #2a5478;
+      --accent-nearshore: #34d399;
+      --accent-nearshore-dim: rgba(52, 211, 153, 0.10);
+      --accent-offshore: #60a5fa;
+      --accent-offshore-dim: rgba(96, 165, 250, 0.10);
+      --accent-bay: #a78bfa;
+      --accent-bay-dim: rgba(167, 139, 250, 0.10);
+      --accent-warn: #fbbf24;
+      --accent-danger: #f87171;
+      --font-mono: 'DM Mono', 'Courier New', monospace;
+      --font-serif: 'Libre Baskerville', Georgia, serif;
+    }
 
-        body {
-            font-family: 'Courier New', monospace;
-            background: linear-gradient(135deg, #0a1628 0%, #1a2642 50%, #0f1e33 100%);
-            color: #e0f4ff;
-            min-height: 100vh;
-            overflow-x: hidden;
-            -webkit-font-smoothing: antialiased;
-        }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
 
-        .grid-bg {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background-image: 
-                linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
-            background-size: 50px 50px;
-            pointer-events: none;
-            opacity: 0.4;
-            z-index: 0;
-        }
+    body {
+      font-family: var(--font-mono);
+      background: var(--bg-deep);
+      color: var(--ink);
+      min-height: 100vh;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
 
-        .compass-decoration {
-            position: fixed;
-            top: 2rem;
-            right: 2rem;
-            width: 120px;
-            height: 120px;
-            border: 2px solid rgba(0, 212, 255, 0.3);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transform: rotate(15deg);
-            opacity: 0.3;
-            z-index: 0;
-        }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 120px,
+          rgba(96, 165, 250, 0.015) 120px,
+          rgba(96, 165, 250, 0.015) 121px
+        );
+      pointer-events: none;
+      z-index: 0;
+    }
 
-        .compass-n {
-            position: absolute;
-            top: -10px;
-            font-size: 14px;
-            font-weight: bold;
-            color: #00ff88;
-        }
+    .page {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 4rem;
+      position: relative;
+      z-index: 1;
+    }
 
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-            padding: 2rem;
-            position: relative;
-            z-index: 1;
-        }
+    /* -- Header -- */
+    header {
+      margin-bottom: 2.5rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+    }
 
-        .header {
-            border-bottom: 2px solid rgba(0, 212, 255, 0.3);
-            padding-bottom: 1.5rem;
-            margin-bottom: 2rem;
-        }
+    .header-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
 
-        .header-content {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            margin-bottom: 0.5rem;
-        }
+    .site-flag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.7rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 0.75rem;
+    }
 
-        h1 {
-            font-size: 2.5rem;
-            font-family: Georgia, serif;
-            font-weight: bold;
-            color: #00d4ff;
-            text-transform: uppercase;
-            letter-spacing: 3px;
-            text-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
-        }
+    .site-flag svg { opacity: 0.5; }
 
-        .location {
-            font-size: 0.9rem;
-            color: #7dd3fc;
-            letter-spacing: 1px;
-        }
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      font-weight: 700;
+      color: #e8f2fa;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
 
-        .update-time {
-            font-size: 0.75rem;
-            color: #64748b;
-            margin-top: 0.5rem;
-        }
+    .subtitle {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      margin-top: 0.4rem;
+      letter-spacing: 0.5px;
+    }
 
-        .demo-badge {
-            color: #ffaa00;
-            font-weight: bold;
-            margin-left: 1rem;
-        }
+    .coords {
+      font-size: 0.72rem;
+      color: var(--ink-faint);
+      margin-top: 0.3rem;
+      letter-spacing: 1px;
+    }
 
-        .loading {
-            text-align: center;
-            padding: 4rem;
-            font-size: 1.2rem;
-            color: #00d4ff;
-        }
+    .btn-refresh {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+      padding: 0.5rem 1rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s, background 0.2s;
+      white-space: nowrap;
+    }
 
-        .status-card {
-            background: rgba(0, 0, 0, 0.4);
-            border: 3px solid;
-            border-radius: 8px;
-            padding: 2rem;
-            margin-bottom: 2rem;
-            box-shadow: 0 0 30px rgba(0, 212, 255, 0.4);
-        }
+    .btn-refresh:hover {
+      border-color: var(--border-bright);
+      color: var(--ink);
+      background: rgba(255,255,255,0.03);
+    }
 
-        .status-text {
-            font-size: 3rem;
-            font-weight: bold;
-            text-align: center;
-            margin-bottom: 1rem;
-            text-shadow: 0 0 20px currentColor;
-            letter-spacing: 4px;
-        }
+    .btn-refresh:active { transform: scale(0.97); }
 
-        .status-desc {
-            text-align: center;
-            font-size: 1.1rem;
-            color: #e0f4ff;
-            line-height: 1.6;
-        }
+    .btn-refresh.loading svg {
+      animation: spin 0.8s linear infinite;
+    }
 
-        .grid {
-            display: grid;
-            gap: 1.5rem;
-            margin-bottom: 2rem;
-        }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-        .grid-auto {
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        }
+    .meta-bar {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+      margin-top: 1rem;
+      font-size: 0.72rem;
+      color: var(--ink-faint);
+    }
 
-        .grid-2 {
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 0.4rem;
+      vertical-align: middle;
+    }
 
-        .grid-3 {
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        }
+    .dot-live { background: var(--accent-nearshore); box-shadow: 0 0 6px rgba(52,211,153,0.5); }
+    .dot-stale { background: var(--accent-warn); }
+    .dot-error { background: var(--accent-danger); }
 
-        .card {
-            background: rgba(0, 0, 0, 0.3);
-            border: 1px solid rgba(0, 212, 255, 0.3);
-            border-radius: 4px;
-            padding: 1.5rem;
-        }
+    /* -- Synopsis -- */
+    .synopsis {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+      animation: fadeIn 0.35s ease both;
+    }
 
-        .card-header {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            margin-bottom: 1rem;
-            color: #00d4ff;
-        }
+    .synopsis-label {
+      font-size: 0.65rem;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin-bottom: 0.5rem;
+      font-weight: 500;
+    }
 
-        .card-title {
-            font-size: 0.9rem;
-            font-weight: bold;
-        }
+    .synopsis-text {
+      font-family: var(--font-serif);
+      font-size: 0.88rem;
+      line-height: 1.7;
+      color: var(--ink);
+      font-style: italic;
+    }
 
-        .card-value {
-            font-size: 2rem;
-            font-weight: bold;
-            color: #fff;
-            margin-bottom: 0.5rem;
-        }
+    .synopsis-issued {
+      margin-top: 0.75rem;
+      font-size: 0.68rem;
+      color: var(--ink-faint);
+    }
 
-        .card-detail {
-            font-size: 0.9rem;
-            color: #7dd3fc;
-        }
+    /* -- Zones -- */
+    .zones {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
 
-        .section {
-            background: rgba(0, 0, 0, 0.4);
-            border: 1px solid rgba(0, 212, 255, 0.3);
-            border-radius: 8px;
-            padding: 2rem;
-            margin-bottom: 2rem;
-        }
+    @media (max-width: 680px) {
+      .zones { grid-template-columns: 1fr; }
+    }
 
-        .section-title {
-            margin: 0 0 1.5rem 0;
-            font-size: 1.5rem;
-            color: #00d4ff;
-            font-family: Georgia, serif;
-            letter-spacing: 2px;
-        }
+    .zone {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      transition: border-color 0.3s;
+    }
 
-        .scrollable {
-            display: flex;
-            gap: 1rem;
-            overflow-x: auto;
-            padding-bottom: 1rem;
-        }
+    .zone:hover { border-color: var(--border-bright); }
 
-        .scrollable::-webkit-scrollbar {
-            height: 8px;
-        }
+    .zone-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
 
-        .scrollable::-webkit-scrollbar-track {
-            background: rgba(0, 0, 0, 0.3);
-            border-radius: 4px;
-        }
+    .zone-label {
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+    }
 
-        .scrollable::-webkit-scrollbar-thumb {
-            background: rgba(0, 212, 255, 0.5);
-            border-radius: 4px;
-        }
+    .zone--nearshore .zone-label { color: var(--accent-nearshore); }
+    .zone--offshore .zone-label { color: var(--accent-offshore); }
+    .zone--bay .zone-label { color: var(--accent-bay); }
 
-        .forecast-card {
-            min-width: 220px;
-            background: linear-gradient(135deg, rgba(0, 212, 255, 0.15) 0%, rgba(0, 212, 255, 0.05) 100%);
-            border: 1px solid rgba(0, 212, 255, 0.4);
-            border-radius: 6px;
-            padding: 1.25rem;
-            position: relative;
-        }
+    .zone-id {
+      font-size: 0.65rem;
+      color: var(--ink-faint);
+      letter-spacing: 1px;
+    }
 
-        .forecast-card.night {
-            background: linear-gradient(135deg, rgba(15, 30, 51, 0.8) 0%, rgba(10, 22, 40, 0.9) 100%);
-            border-color: rgba(100, 116, 139, 0.3);
-        }
+    .zone-body { padding: 1.25rem; }
 
-        .badge {
-            position: absolute;
-            top: 8px;
-            right: 8px;
-            font-size: 20px;
-            opacity: 0.6;
-        }
+    .zone-name {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      margin-bottom: 1.25rem;
+      line-height: 1.5;
+    }
 
-        .date-badge {
-            font-size: 0.75rem;
-            color: #64748b;
-            margin-bottom: 0.25rem;
-            letter-spacing: 0.5px;
-            font-weight: bold;
-        }
+    .zone-full { grid-column: 1 / -1; }
 
-        .install-prompt {
-            background: linear-gradient(135deg, rgba(0, 255, 136, 0.2) 0%, rgba(0, 212, 255, 0.2) 100%);
-            border: 2px solid rgba(0, 255, 136, 0.5);
-            border-radius: 8px;
-            padding: 1.5rem;
-            margin-bottom: 2rem;
-            text-align: center;
-        }
+    /* -- Period cards -- */
+    .period {
+      border-top: 1px solid var(--border);
+      padding: 1rem 0;
+    }
 
-        .install-button {
-            background: #00ff88;
-            color: #0a1628;
-            border: none;
-            padding: 0.75rem 2rem;
-            font-size: 1rem;
-            font-weight: bold;
-            border-radius: 4px;
-            cursor: pointer;
-            margin-top: 1rem;
-            font-family: 'Courier New', monospace;
-        }
+    .period:first-child {
+      border-top: none;
+      padding-top: 0;
+    }
 
-        .install-button:hover {
-            background: #00d4ff;
-        }
+    .period-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
 
-        .refresh-button {
-            margin-left: auto;
-            background: rgba(0, 212, 255, 0.2);
-            border: 1px solid rgba(0, 212, 255, 0.4);
-            color: #00d4ff;
-            padding: 0.5rem 1rem;
-            border-radius: 4px;
-            cursor: pointer;
-            font-family: 'Courier New', monospace;
-            font-size: 0.85rem;
-            font-weight: bold;
-            transition: all 0.2s ease;
-        }
+    .period-name {
+      font-weight: 500;
+      font-size: 0.82rem;
+      color: #e8f2fa;
+    }
 
-        .refresh-button:hover {
-            background: rgba(0, 212, 255, 0.4);
-            border-color: rgba(0, 212, 255, 0.6);
-            transform: scale(1.05);
-        }
+    .period-tag {
+      font-size: 0.6rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 0.15rem 0.5rem;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
 
-        .refresh-button:active {
-            transform: scale(0.95);
-        }
+    .zone--nearshore .period-tag { color: var(--accent-nearshore); background: var(--accent-nearshore-dim); }
+    .zone--offshore .period-tag { color: var(--accent-offshore); background: var(--accent-offshore-dim); }
+    .zone--bay .period-tag { color: var(--accent-bay); background: var(--accent-bay-dim); }
 
-        .zone-card {
-            position: relative;
-            overflow: hidden;
-        }
+    .period-forecast {
+      font-size: 0.78rem;
+      line-height: 1.7;
+      color: var(--ink-muted);
+    }
 
-        .zone-badge {
-            position: absolute;
-            top: 1rem;
-            right: 1rem;
-            font-size: 0.7rem;
-            font-weight: bold;
-            padding: 0.4rem 0.8rem;
-            border-radius: 4px;
-            letter-spacing: 1px;
-            border: 1px solid;
-        }
+    .hl-wind { color: var(--accent-warn); }
+    .hl-seas { color: var(--accent-offshore); }
+    .hl-hazard { color: var(--accent-danger); font-weight: 500; }
 
-        .info-grid {
-            display: grid;
-            gap: 0.75rem;
-            margin-bottom: 1rem;
-        }
+    /* -- Skeletons -- */
+    .skeleton-zone {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
 
-        .info-row {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.9rem;
-        }
+    .skeleton-bar {
+      height: 14px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--border) 25%, var(--bg-card-alt) 50%, var(--border) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s ease-in-out infinite;
+    }
 
-        .footer {
-            text-align: center;
-            padding: 2rem;
-            font-size: 0.85rem;
-            color: #64748b;
-            border-top: 1px solid rgba(0, 212, 255, 0.2);
-        }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
 
-        @media (max-width: 768px) {
-            .container {
-                padding: 1rem;
-            }
-            h1 {
-                font-size: 1.8rem;
-            }
-            .compass-decoration {
-                display: none;
-            }
-            .refresh-button {
-                font-size: 0.75rem;
-                padding: 0.4rem 0.8rem;
-            }
-            .header-content {
-                flex-wrap: wrap;
-            }
-        }
-    </style>
+    .skeleton-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .skeleton-body {
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+
+    /* -- Error -- */
+    .error-box {
+      background: rgba(248, 113, 113, 0.08);
+      border: 1px solid rgba(248, 113, 113, 0.25);
+      border-radius: 6px;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    .error-box h3 {
+      font-family: var(--font-serif);
+      color: var(--accent-danger);
+      margin-bottom: 0.5rem;
+      font-size: 1rem;
+    }
+
+    .error-box p {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      max-width: 420px;
+      margin: 0 auto;
+    }
+
+    .error-box button { margin-top: 1.25rem; }
+
+    /* -- Footer -- */
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.68rem;
+      color: var(--ink-faint);
+      text-align: center;
+      line-height: 1.8;
+    }
+
+    footer a { color: var(--ink-muted); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    /* -- Animations -- */
+    .fade-in { animation: fadeIn 0.4s ease both; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in-d1 { animation-delay: 0.08s; }
+    .fade-in-d2 { animation-delay: 0.16s; }
+    .fade-in-d3 { animation-delay: 0.24s; }
+
+    @media (max-width: 680px) {
+      .page { padding: 1.5rem 1rem 3rem; }
+    }
+  </style>
 </head>
 <body>
-    <div class="grid-bg"></div>
-    <div class="compass-decoration">
-        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#00d4ff" stroke-width="2">
-            <circle cx="12" cy="12" r="10"/>
-            <polygon points="12 2 13 12 12 14 11 12"/>
-        </svg>
-        <div class="compass-n">N</div>
+<div class="page">
+
+  <header>
+    <div class="header-top">
+      <div>
+        <div class="site-flag">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="M5 20V8l7-5 7 5v12"/></svg>
+          NWS Marine Forecast
+        </div>
+        <h1>Panama City Beach</h1>
+        <div class="subtitle">Nearshore &amp; Offshore Marine Forecast</div>
+        <div class="coords">30.18 N &nbsp; 85.81 W</div>
+      </div>
+      <button class="btn-refresh" id="btnRefresh" onclick="loadForecast()" aria-label="Refresh forecast">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+        Refresh
+      </button>
     </div>
-
-    <div class="container">
-        <div class="header">
-            <div class="header-content">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#00d4ff" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"/>
-                    <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
-                    <line x1="9" y1="9" x2="9.01" y2="9"/>
-                    <line x1="15" y1="9" x2="15.01" y2="9"/>
-                </svg>
-                <h1>Offshore Conditions</h1>
-                <button onclick="refreshData()" class="refresh-button" title="Refresh all data now">
-                    🔄 REFRESH
-                </button>
-            </div>
-            <div class="location">PANAMA CITY BEACH, FL • 30.1588°N 85.8050°W</div>
-            <div class="update-time" id="updateTime"></div>
-        </div>
-
-        <div id="installPrompt" class="install-prompt" style="display:none;">
-            <h2 style="color: #00ff88; margin-bottom: 0.5rem;">📱 Install This App</h2>
-            <p style="margin-bottom: 1rem;">Add to your home screen for quick access!</p>
-            <button class="install-button" onclick="installApp()">Install Now</button>
-        </div>
-
-        <div id="loading" class="loading">ACQUIRING MARINE DATA...</div>
-        <div id="content" style="display:none;"></div>
-
-        <div class="footer">
-            <p><strong>Panama City Offshore Weather & Fishing Conditions</strong></p>
-            <p style="margin-top: 0.5rem;">Data sources: NOAA/NWS Marine Forecasts, Tides & Currents</p>
-            <p style="margin-top: 0.5rem; font-size: 0.75rem;">
-                Created by Ronald W. Rogers Jr., PE • Gulf Environmental Engineering<br>
-                Contact: Panama City, FL
-            </p>
-        </div>
+    <div class="meta-bar">
+      <span><span class="dot dot-live" id="statusDot"></span> <span id="statusText">Loading</span></span>
+      <span id="issuedAt"></span>
     </div>
+  </header>
 
-    <script>
-        // Coordinates for Panama City Beach
-        const LAT = 30.1588;
-        const LON = -85.8050;
-        const TIDE_STATION = '8729108'; // St. Andrews Bay
-        const NDBC_FORECAST_URL = 'https://www.ndbc.noaa.gov/data/Forecasts/FZUS52.KTAE.html';
-        
-        // Multiple CORS proxies - will try in order if one fails
-        const CORS_PROXIES = [
-            'https://corsproxy.io/?',
-            'https://api.allorigins.win/raw?url=',
-            'https://cors-proxy.htmldriven.com/?url='
-        ];
-        
-        let currentProxyIndex = 0;
-        
-        // Helper function to fetch with automatic proxy fallback
-        async function fetchWithProxy(url, options = {}) {
-            let lastError = null;
-            
-            // FIRST: Try direct fetch (some NOAA APIs allow CORS)
-            try {
-                console.log(`🔄 Trying direct fetch: ${url.substring(0, 60)}...`);
-                const directResponse = await fetch(url, {
-                    ...options,
-                    cache: 'no-store',
-                    signal: AbortSignal.timeout(8000) // 8 second timeout
-                });
-                
-                if (directResponse.ok) {
-                    console.log(`✅ Direct fetch succeeded!`);
-                    return directResponse;
-                }
-                
-                lastError = new Error(`Direct fetch returned status ${directResponse.status}`);
-                console.warn(`❌ Direct fetch failed:`, lastError.message);
-            } catch (error) {
-                console.warn(`❌ Direct fetch failed (CORS blocked or network error):`, error.message);
-                lastError = error;
-            }
-            
-            // SECOND: Try each proxy in order
-            for (let i = 0; i < CORS_PROXIES.length; i++) {
-                const proxy = CORS_PROXIES[currentProxyIndex];
-                const proxyUrl = proxy + encodeURIComponent(url);
-                
-                try {
-                    console.log(`🔄 Trying proxy ${currentProxyIndex + 1}/${CORS_PROXIES.length}: ${proxy.substring(0, 30)}...`);
-                    const response = await fetch(proxyUrl, {
-                        ...options,
-                        cache: 'no-store',
-                        signal: AbortSignal.timeout(10000) // 10 second timeout
-                    });
-                    
-                    if (response.ok) {
-                        console.log(`✅ Proxy ${currentProxyIndex + 1} succeeded!`);
-                        return response;
-                    }
-                    
-                    lastError = new Error(`Proxy returned status ${response.status}`);
-                    console.warn(`❌ Proxy ${currentProxyIndex + 1} failed:`, lastError.message);
-                } catch (error) {
-                    console.error(`❌ Proxy ${currentProxyIndex + 1} error:`, error.message);
-                    lastError = error;
-                }
-                
-                // Move to next proxy
-                currentProxyIndex = (currentProxyIndex + 1) % CORS_PROXIES.length;
-            }
-            
-            // All attempts failed
-            console.error(`🚫 ALL FETCH ATTEMPTS FAILED for: ${url.substring(0, 60)}...`);
-            console.error(`Last error:`, lastError);
-            throw lastError || new Error('All fetch attempts failed');
-        }
+  <main id="main" aria-live="polite">
+    <div class="zones" id="skeleton">
+      <div class="skeleton-zone">
+        <div class="skeleton-header">
+          <div class="skeleton-bar" style="width:80px;height:12px"></div>
+          <div class="skeleton-bar" style="width:50px;height:12px"></div>
+        </div>
+        <div class="skeleton-body">
+          <div class="skeleton-bar" style="width:100%"></div>
+          <div class="skeleton-bar" style="width:90%"></div>
+          <div class="skeleton-bar" style="width:75%"></div>
+          <div class="skeleton-bar" style="width:100%"></div>
+          <div class="skeleton-bar" style="width:60%"></div>
+        </div>
+      </div>
+      <div class="skeleton-zone">
+        <div class="skeleton-header">
+          <div class="skeleton-bar" style="width:70px;height:12px"></div>
+          <div class="skeleton-bar" style="width:50px;height:12px"></div>
+        </div>
+        <div class="skeleton-body">
+          <div class="skeleton-bar" style="width:100%"></div>
+          <div class="skeleton-bar" style="width:85%"></div>
+          <div class="skeleton-bar" style="width:95%"></div>
+          <div class="skeleton-bar" style="width:70%"></div>
+          <div class="skeleton-bar" style="width:100%"></div>
+        </div>
+      </div>
+    </div>
+  </main>
 
-        let appData = {
-            weather: null,
-            marine: null,
-            extendedForecast: [],
-            moonData: null,
-            solunarPeriods: null,
-            tideData: null,
-            currentTide: null,
-            nearshoreZone: null,
-            offshoreZone: null,
-            ndbcForecast: null,
-            usingFallback: false,
-            connectionStatus: 'Connecting...'
-        };
+  <footer>
+    Data: <a href="https://www.weather.gov" target="_blank" rel="noopener">National Weather Service</a> &mdash; Zones GMZ751 / GMZ770 / GMZ735<br>
+    Created by Ronald W. Rogers Jr., PE &mdash; Gulf Environmental Engineering &mdash; Panama City, FL
+  </footer>
 
-        // Install prompt
-        let deferredPrompt;
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredPrompt = e;
-            document.getElementById('installPrompt').style.display = 'block';
-        });
+</div>
 
-        function installApp() {
-            if (deferredPrompt) {
-                deferredPrompt.prompt();
-                deferredPrompt.userChoice.then((choiceResult) => {
-                    if (choiceResult.outcome === 'accepted') {
-                        document.getElementById('installPrompt').style.display = 'none';
-                    }
-                    deferredPrompt = null;
-                });
-            } else {
-                // Show manual instructions
-                alert('To install:\n\niPhone: Tap Share button → Add to Home Screen\n\nAndroid: Tap menu (⋮) → Add to Home Screen');
-            }
-        }
+<script>
+  const $main = document.getElementById('main');
+  const $btn = document.getElementById('btnRefresh');
+  const $statusDot = document.getElementById('statusDot');
+  const $statusText = document.getElementById('statusText');
+  const $issuedAt = document.getElementById('issuedAt');
 
-        // Unit conversions
-        function celsiusToFahrenheit(celsius) {
-            if (!celsius) return null;
-            return Math.round((celsius * 9/5) + 32);
-        }
+  function esc(str) {
+    if (!str) return '';
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+  }
 
-        function metersPerSecondToKnots(mps) {
-            if (!mps) return null;
-            return Math.round(mps * 1.94384);
-        }
+  function highlight(text) {
+    if (!text) return '';
+    return esc(text)
+      .replace(/\b(gale warning|storm warning|hurricane force wind warning|small craft advisory|hazardous seas|special marine warning)/gi, '<span class="hl-hazard">$1</span>')
+      .replace(/((?:south|north|east|west|[sn][ew]?)\s+winds?\s+(?:around\s+)?\d[\d\s\w]*?knots?)/gi, '<span class="hl-wind">$1</span>')
+      .replace(/(seas?\s+(?:around\s+)?\d[\d\s\w]*?feet)/gi, '<span class="hl-seas">$1</span>')
+      .replace(/(waves?\s+\d[\d\s\w]*?(?:feet|seconds))/gi, '<span class="hl-seas">$1</span>')
+      .replace(/(swells?\s+\d[\d\s\w]*?feet)/gi, '<span class="hl-seas">$1</span>');
+  }
 
-        function metersToFeet(meters) {
-            if (!meters) return null;
-            return Math.round(meters * 3.28084);
-        }
+  function setStatus(state, text) {
+    $statusDot.className = 'dot dot-' + state;
+    $statusText.textContent = text;
+  }
 
-        // Moon phase calculation
-        function getMoonPhase(date = new Date()) {
-            let year = date.getFullYear();
-            let month = date.getMonth() + 1;
-            const day = date.getDate();
-            
-            let c, e, jd, b;
-            
-            if (month < 3) {
-                year--;
-                month += 12;
-            }
-            
-            ++month;
-            c = 365.25 * year;
-            e = 30.6 * month;
-            jd = c + e + day - 694039.09;
-            jd /= 29.5305882;
-            b = parseInt(jd);
-            jd -= b;
-            b = Math.round(jd * 8);
-            
-            if (b >= 8) b = 0;
-            
-            const phases = [
-                { name: 'New Moon', icon: '🌑', quality: 'Fair', illumination: 0 },
-                { name: 'Waxing Crescent', icon: '🌒', quality: 'Good', illumination: 12.5 },
-                { name: 'First Quarter', icon: '🌓', quality: 'Excellent', illumination: 50 },
-                { name: 'Waxing Gibbous', icon: '🌔', quality: 'Excellent', illumination: 75 },
-                { name: 'Full Moon', icon: '🌕', quality: 'Excellent', illumination: 100 },
-                { name: 'Waning Gibbous', icon: '🌖', quality: 'Excellent', illumination: 75 },
-                { name: 'Last Quarter', icon: '🌗', quality: 'Good', illumination: 50 },
-                { name: 'Waning Crescent', icon: '🌘', quality: 'Fair', illumination: 12.5 }
-            ];
-            
-            return phases[b];
-        }
+  function renderZone(zone, type, delayClass) {
+    const classMap = { nearshore: 'zone--nearshore', offshore: 'zone--offshore', bay: 'zone--bay' };
+    const labelMap = { nearshore: 'Nearshore', offshore: 'Offshore', bay: 'Bay' };
 
-        // Solunar periods calculation
-        function getSolunarPeriods(date = new Date()) {
-            const moonPhase = getMoonPhase(date);
-            const periods = [];
-            
-            periods.push({
-                type: 'Major',
-                start: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 5, 30),
-                end: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 7, 30),
-                quality: 'Peak',
-                description: 'Moon overhead - Prime feeding time'
-            });
-            
-            periods.push({
-                type: 'Major',
-                start: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 17, 30),
-                end: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 19, 30),
-                quality: 'Peak',
-                description: 'Moon underfoot - Prime feeding time'
-            });
-            
-            periods.push({
-                type: 'Minor',
-                start: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 11, 30),
-                end: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 30),
-                quality: 'Good',
-                description: 'Moonset - Active feeding'
-            });
-            
-            periods.push({
-                type: 'Minor',
-                start: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 30),
-                end: new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 0, 30),
-                quality: 'Good',
-                description: 'Moonrise - Active feeding'
-            });
-            
-            periods.sort((a, b) => a.start - b.start);
-            
-            const now = new Date();
-            let currentPeriod = null;
-            for (const period of periods) {
-                if (now >= period.start && now <= period.end) {
-                    currentPeriod = period;
-                    break;
-                }
-            }
-            
-            let rating = 3;
-            if (moonPhase.quality === 'Excellent') rating = 5;
-            else if (moonPhase.quality === 'Good') rating = 4;
-            else if (moonPhase.quality === 'Fair') rating = 3;
-            
-            if (currentPeriod && currentPeriod.type === 'Major') rating = Math.min(5, rating + 1);
-            
-            return {
-                periods,
-                currentPeriod,
-                rating,
-                ratingText: rating === 5 ? 'Excellent' : rating === 4 ? 'Good' : rating === 3 ? 'Average' : 'Poor'
-            };
-        }
+    let periodsHtml = '';
+    if (zone.periods && zone.periods.length > 0) {
+      periodsHtml = zone.periods.map(function(p, i) {
+        return '<div class="period">' +
+          '<div class="period-head">' +
+            '<span class="period-name">' + esc(p.name) + '</span>' +
+            '<span class="period-tag">' + (i === 0 ? 'Current' : '') + '</span>' +
+          '</div>' +
+          '<div class="period-forecast">' + highlight(p.text) + '</div>' +
+        '</div>';
+      }).join('');
+    } else {
+      periodsHtml = '<p style="color:var(--ink-faint);font-size:0.78rem;padding:0.5rem 0;">No forecast periods available for this zone.</p>';
+    }
 
-        // Fetch all data
-        async function fetchAllData() {
-            console.log('Fetching all data...');
-            appData.connectionStatus = '🔄 Fetching data...';
-            
-            // Fetch data in parallel but don't let failures stop the app
-            const results = await Promise.allSettled([
-                fetchWeatherData(),
-                fetchMarineZones(),
-                fetchTideData()
-            ]);
-            
-            // Log any failures
-            results.forEach((result, index) => {
-                const names = ['Weather', 'Marine Zones', 'Tide'];
-                if (result.status === 'rejected') {
-                    console.error(`${names[index]} fetch failed:`, result.reason);
-                }
-            });
-            
-            // Set connection status based on results
-            const successCount = results.filter(r => r.status === 'fulfilled').length;
-            if (successCount === 3) {
-                appData.connectionStatus = '✅ Connected to NOAA';
-            } else if (successCount > 0) {
-                appData.connectionStatus = `⚠️ Partial data (${successCount}/3 sources)`;
-            } else {
-                appData.connectionStatus = '❌ Using demo data';
-            }
-            
-            // Always calculate moon and solunar data
-            appData.moonData = getMoonPhase();
-            appData.solunarPeriods = getSolunarPeriods();
-            
-            console.log('Data loaded:', {
-                weather: !!appData.weather,
-                marine: !!appData.marine,
-                forecast: appData.extendedForecast.length,
-                moon: !!appData.moonData,
-                solunar: !!appData.solunarPeriods,
-                tides: appData.tideData?.length || 0,
-                nearshore: !!appData.nearshoreZone,
-                offshore: !!appData.offshoreZone,
-                usingFallback: appData.usingFallback,
-                connectionStatus: appData.connectionStatus
-            });
-            
-            // Always render even if some data is missing
-            renderApp();
-            
-            return Promise.resolve();
-        }
+    return '<div class="zone ' + classMap[type] + (type === 'bay' ? ' zone-full' : '') + ' fade-in ' + delayClass + '">' +
+      '<div class="zone-header">' +
+        '<span class="zone-label">' + labelMap[type] + '</span>' +
+        '<span class="zone-id">' + esc(zone.zoneId) + '</span>' +
+      '</div>' +
+      '<div class="zone-body">' +
+        '<div class="zone-name">' + esc(zone.name) + '</div>' +
+        periodsHtml +
+      '</div>' +
+    '</div>';
+  }
 
-        async function fetchWeatherData() {
-            try {
-                console.log('Fetching weather data...');
-                const cacheBuster = `?_t=${Date.now()}`;
-                
-                const pointResponse = await fetchWithProxy(`https://api.weather.gov/points/${LAT},${LON}${cacheBuster}`);
-                const pointData = await pointResponse.json();
-                
-                const forecastResponse = await fetchWithProxy(`${pointData.properties.forecast}${cacheBuster}`);
-                const forecastData = await forecastResponse.json();
-                
-                appData.extendedForecast = forecastData.properties.periods.slice(0, 20);
-                appData.marine = forecastData.properties.periods[0];
-                appData.lastWeatherUpdate = new Date();
-                console.log('Got forecast:', appData.extendedForecast.length, 'periods');
-                
-                // Try to get current observations
-                let gotObservations = false;
-                try {
-                    const stationsResponse = await fetchWithProxy(`https://api.weather.gov/points/${LAT},${LON}/stations${cacheBuster}`);
-                    const stationsData = await stationsResponse.json();
-                    
-                    if (stationsData.features && stationsData.features.length > 0) {
-                        const stationId = stationsData.features[0].properties.stationIdentifier;
-                        console.log('Trying station:', stationId);
-                        const obsResponse = await fetchWithProxy(`https://api.weather.gov/stations/${stationId}/observations/latest${cacheBuster}`);
-                        const obsData = await obsResponse.json();
-                        if (obsData.properties) {
-                            appData.weather = obsData.properties;
-                            appData.weather._updateTime = new Date();
-                            gotObservations = true;
-                            console.log('Got current observations from station:', {
-                                wind: metersPerSecondToKnots(appData.weather.windSpeed?.value) + ' kt',
-                                temp: celsiusToFahrenheit(appData.weather.temperature?.value) + '°F',
-                                time: new Date(appData.weather.timestamp).toLocaleTimeString()
-                            });
-                        }
-                    }
-                } catch (obsError) {
-                    console.warn('Could not fetch observations:', obsError);
-                }
-                
-                // If observations failed, use current forecast period as proxy for current conditions
-                if (!gotObservations && forecastData.properties.periods[0]) {
-                    console.log('Using forecast data as current conditions proxy');
-                    const currentPeriod = forecastData.properties.periods[0];
-                    
-                    // Extract wind from forecast text
-                    const windMatch = currentPeriod.detailedForecast.match(/winds?\s+([A-Z]+)\s+(\d+)\s+to\s+(\d+)|winds?\s+([A-Z]+)\s+around\s+(\d+)|winds?\s+([A-Z]+)\s+(\d+)/i);
-                    let windSpeed = 5;
-                    let windDir = 135;
-                    
-                    if (windMatch) {
-                        if (windMatch[2]) {
-                            windSpeed = (parseInt(windMatch[2]) + parseInt(windMatch[3])) / 2;
-                        } else if (windMatch[5]) {
-                            windSpeed = parseInt(windMatch[5]);
-                        } else if (windMatch[7]) {
-                            windSpeed = parseInt(windMatch[7]);
-                        }
-                        
-                        const dirText = (windMatch[1] || windMatch[4] || windMatch[6] || 'SE').toUpperCase();
-                        const directions = {
-                            'N': 0, 'NNE': 22, 'NE': 45, 'ENE': 67,
-                            'E': 90, 'ESE': 112, 'SE': 135, 'SSE': 157,
-                            'S': 180, 'SSW': 202, 'SW': 225, 'WSW': 247,
-                            'W': 270, 'WNW': 292, 'NW': 315, 'NNW': 337
-                        };
-                        windDir = directions[dirText] || 135;
-                    }
-                    
-                    const windSpeedMPS = windSpeed * 0.514444;
-                    
-                    appData.weather = {
-                        temperature: { value: ((currentPeriod.temperature - 32) * 5/9) },
-                        windSpeed: { value: windSpeedMPS },
-                        windDirection: { value: windDir },
-                        windGust: { value: windSpeedMPS * 1.3 },
-                        barometricPressure: { value: 101800 },
-                        visibility: { value: 16093 },
-                        relativeHumidity: { value: 68 },
-                        dewpoint: { value: 16 },
-                        textDescription: currentPeriod.shortForecast,
-                        _updateTime: new Date(),
-                        _source: 'forecast-parsed'
-                    };
-                    console.log('Created current conditions from forecast:', {
-                        windSpeed: windSpeed + ' kt',
-                        windDir: windDir + '°',
-                        temp: currentPeriod.temperature + '°F'
-                    });
-                }
-                
-                appData.usingFallback = false;
-            } catch (error) {
-                console.error('Weather fetch error:', error);
-                useFallbackWeather();
-            }
-        }
+  function renderError(message) {
+    $main.innerHTML =
+      '<div class="error-box fade-in">' +
+        '<h3>Unable to load forecast</h3>' +
+        '<p>' + esc(message) + '</p>' +
+        '<button class="btn-refresh" onclick="loadForecast()">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>' +
+          ' Try Again' +
+        '</button>' +
+      '</div>';
+  }
 
-        async function fetchMarineZones() {
-            try {
-                console.log('Fetching marine zones...');
-                const cacheBuster = `?_t=${Date.now()}`;
-                
-                // Fetch NDBC coastal marine forecast
-                try {
-                    const ndbcResponse = await fetchWithProxy(`${NDBC_FORECAST_URL}${cacheBuster}`);
-                    const ndbcHtml = await ndbcResponse.text();
-                    appData.ndbcForecast = parseNDBCForecast(ndbcHtml);
-                    console.log('Got NDBC coastal marine forecast');
-                } catch (ndbcError) {
-                    console.warn('NDBC forecast fetch failed:', ndbcError);
-                }
-                
-                const nearshoreResponse = await fetchWithProxy(`https://api.weather.gov/zones/forecast/GMZ655/forecast${cacheBuster}`);
-                const nearshoreJson = await nearshoreResponse.json();
-                if (nearshoreJson.properties && nearshoreJson.properties.periods) {
-                    appData.nearshoreZone = nearshoreJson.properties.periods[0];
-                    console.log('Got nearshore zone');
-                }
-                
-                const offshoreResponse = await fetchWithProxy(`https://api.weather.gov/zones/forecast/GMZ656/forecast${cacheBuster}`);
-                const offshoreJson = await offshoreResponse.json();
-                if (offshoreJson.properties && offshoreJson.properties.periods) {
-                    appData.offshoreZone = offshoreJson.properties.periods[0];
-                    console.log('Got offshore zone');
-                }
-                
-                // If either zone failed, use fallback
-                if (!appData.nearshoreZone || !appData.offshoreZone) {
-                    throw new Error('Missing zone data');
-                }
-            } catch (error) {
-                console.error('Marine zones fetch error:', error);
-                useFallbackMarineZones();
-            }
-        }
+  async function loadForecast() {
+    $btn.classList.add('loading');
+    setStatus('stale', 'Fetching');
 
-        function parseNDBCForecast(html) {
-            // Extract the forecast text from the HTML
-            const preMatch = html.match(/<pre>([\s\S]*?)<\/pre>/i);
-            if (!preMatch) return null;
-            
-            const fullText = preMatch[1];
-            
-            // Verify this is the correct product (FZUS52 KTAE - Coastal Waters Forecast Tallahassee)
-            const productMatch = fullText.match(/FZUS52\s+KTAE/);
-            const cwfMatch = fullText.match(/CWFTAE/);
-            
-            if (!productMatch || !cwfMatch) {
-                console.warn('NDBC forecast format not recognized');
-                return {
-                    fullText: fullText.substring(0, 5000),
-                    synopsis: null,
-                    zones: [],
-                    updateTime: new Date()
-                };
-            }
-            
-            // Extract issue time and date
-            const issueMatch = fullText.match(/(\d{3,4})\s+(?:AM|PM)\s+(?:EDT|EST|CDT|CST)\s+\w{3}\s+\w{3}\s+\d{1,2}\s+\d{4}/i);
-            const issueTime = issueMatch ? issueMatch[0] : null;
-            
-            // Look for synopsis - it's in a GMZ700 zone typically
-            let synopsis = null;
-            const synopsisZoneMatch = fullText.match(/GMZ700-\d+\s*\n([^\n]+)\n([\s\S]*?)(?=GMZ\d{3}-|\$\$|$)/i);
-            if (synopsisZoneMatch) {
-                synopsis = synopsisZoneMatch[2].trim();
-            }
-            
-            // Find specific zones for Panama City area
-            // GMZ655 = Coastal waters from Destin to Panama City out 20 NM
-            // GMZ656 = Waters from Destin to Panama City from 20 to 60 NM
-            const zones = [];
-            
-            // Pattern: GMZ655-dddddd followed by zone description and forecast text
-            const gmz655Match = fullText.match(/GMZ655-\d+\s*\n([^\n]+)\n([\s\S]*?)(?=GMZ\d{3}-|\$\$|$)/i);
-            if (gmz655Match) {
-                zones.push({
-                    zone: 'GMZ655',
-                    name: gmz655Match[1].trim(),
-                    text: gmz655Match[2].trim()
-                });
-            }
-            
-            const gmz656Match = fullText.match(/GMZ656-\d+\s*\n([^\n]+)\n([\s\S]*?)(?=GMZ\d{3}-|\$\$|$)/i);
-            if (gmz656Match) {
-                zones.push({
-                    zone: 'GMZ656',
-                    name: gmz656Match[1].trim(),
-                    text: gmz656Match[2].trim()
-                });
-            }
-            
-            console.log('Parsed NDBC forecast:', {
-                productCode: 'FZUS52 KTAE',
-                issueTime: issueTime,
-                hasSynopsis: !!synopsis,
-                zonesFound: zones.map(z => z.zone).join(', ') || 'none'
-            });
-            
-            return {
-                fullText: fullText.substring(0, 5000),
-                synopsis: synopsis,
-                zones: zones,
-                issueTime: issueTime,
-                updateTime: new Date()
-            };
-        }
+    try {
+      var res = await fetch('/api/marine-forecast');
+      if (!res.ok) {
+        var errBody = await res.json().catch(function() { return {}; });
+        throw new Error(errBody.detail || 'Server returned ' + res.status);
+      }
 
-        async function fetchTideData() {
-            try {
-                console.log('Fetching tide data...');
-                const now = new Date();
-                const beginDate = new Date(now);
-                beginDate.setHours(0, 0, 0, 0);
-                const endDate = new Date(now);
-                endDate.setHours(23, 59, 59, 999);
-                
-                const formatDate = (date) => date.toISOString().slice(0, 16).replace('T', ' ');
-                
-                const tideUrl = `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?` +
-                    `begin_date=${formatDate(beginDate)}&end_date=${formatDate(endDate)}` +
-                    `&station=${TIDE_STATION}&product=predictions&datum=MLLW&time_zone=lst_ldt&units=english&interval=hilo&format=json&_t=${Date.now()}`;
-                
-                const tideResponse = await fetchWithProxy(tideUrl);
-                const tideJson = await tideResponse.json();
-                
-                const currentUrl = `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?` +
-                    `station=${TIDE_STATION}&product=water_level&datum=MLLW&time_zone=lst_ldt&units=english&format=json&date=latest&_t=${Date.now()}`;
-                
-                let currentJson = null;
-                try {
-                    const currentResponse = await fetchWithProxy(currentUrl);
-                    currentJson = await currentResponse.json();
-                } catch (currentError) {
-                    console.warn('Current tide level fetch failed:', currentError);
-                }
-                
-                if (tideJson.predictions) {
-                    appData.tideData = tideJson.predictions;
-                    console.log('Got tide predictions:', appData.tideData.length);
-                }
-                
-                if (currentJson && currentJson.data && currentJson.data.length > 0) {
-                    appData.currentTide = currentJson.data[0];
-                    appData.currentTide._updateTime = new Date();
-                    appData.currentTide._source = 'noaa-realtime';
-                    console.log('Got current tide level from NOAA:', {
-                        level: appData.currentTide.v + ' ft',
-                        time: new Date(appData.currentTide.t).toLocaleTimeString()
-                    });
-                } else if (appData.tideData && appData.tideData.length > 0) {
-                    // Interpolate current tide from predictions (more accurate than static fallback)
-                    const currentTide = interpolateCurrentTide(appData.tideData, now);
-                    appData.currentTide = {
-                        v: currentTide.toFixed(2),
-                        t: now.toISOString(),
-                        _updateTime: new Date(),
-                        _source: 'interpolated'
-                    };
-                    console.log('Interpolated current tide level:', {
-                        level: appData.currentTide.v + ' ft',
-                        time: new Date(appData.currentTide.t).toLocaleTimeString(),
-                        method: 'interpolated from predictions'
-                    });
-                }
-                
-                if (!appData.tideData || !appData.currentTide) {
-                    throw new Error('Missing tide data');
-                }
-            } catch (error) {
-                console.error('Tide fetch error:', error);
-                useFallbackTide();
-            }
-        }
+      var data = await res.json();
 
-        function useFallbackTide() {
-            const now = new Date();
-            const currentHour = now.getHours();
-            
-            // Vary the tide level based on time of day for demo
-            const baseLevel = 1.2;
-            const variation = Math.sin((currentHour / 24) * Math.PI * 2) * 1.5;
-            
-            appData.tideData = [
-                { t: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} 06:15`, type: 'L', v: '0.3' },
-                { t: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} 12:30`, type: 'H', v: '2.8' },
-                { t: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} 18:45`, type: 'L', v: '0.4' }
-            ];
-            appData.currentTide = { 
-                v: (baseLevel + variation).toFixed(2), 
-                t: now.toISOString(),
-                _updateTime: new Date(),
-                _source: 'fallback-demo'
-            };
-            console.log('Using fallback tide data with variation:', {
-                level: appData.currentTide.v + ' ft',
-                hour: currentHour
-            });
-        }
+      var html = '';
 
-        function interpolateCurrentTide(tideData, currentTime) {
-            const now = currentTime.getTime();
-            
-            // Find the tide events before and after current time
-            let prevTide = null;
-            let nextTide = null;
-            
-            for (let i = 0; i < tideData.length; i++) {
-                const tideTime = new Date(tideData[i].t).getTime();
-                
-                if (tideTime <= now) {
-                    prevTide = tideData[i];
-                } else {
-                    nextTide = tideData[i];
-                    break;
-                }
-            }
-            
-            // If we don't have both before and after, return a reasonable default
-            if (!prevTide || !nextTide) {
-                return 1.5; // Mid-range default
-            }
-            
-            const prevTime = new Date(prevTide.t).getTime();
-            const nextTime = new Date(nextTide.t).getTime();
-            const prevLevel = parseFloat(prevTide.v);
-            const nextLevel = parseFloat(nextTide.v);
-            
-            // Calculate how far we are between the two tide events (0 to 1)
-            const ratio = (now - prevTime) / (nextTime - prevTime);
-            
-            // Use sinusoidal interpolation for more realistic tide curve
-            // Tides follow a roughly sinusoidal pattern
-            const sineRatio = (1 - Math.cos(ratio * Math.PI)) / 2;
-            
-            // Interpolate between the two levels
-            const currentLevel = prevLevel + (nextLevel - prevLevel) * sineRatio;
-            
-            return currentLevel;
-        }
+      if (data.synopsis) {
+        html += '<div class="synopsis">' +
+          '<div class="synopsis-label">Synopsis</div>' +
+          '<div class="synopsis-text">' + esc(data.synopsis) + '</div>' +
+          (data.issuedAt ? '<div class="synopsis-issued">Issued: ' + esc(data.issuedAt) + '</div>' : '') +
+        '</div>';
+      }
 
-        function useFallbackWeather() {
-            appData.usingFallback = true;
-            
-            // Add more noticeable randomization so updates are visible
-            const windVariation = (Math.random() * 4) - 2; // -2 to +2 m/s (4-8 kt variation)
-            const tempVariation = (Math.random() * 3) - 1.5; // -1.5 to +1.5 C (3F variation)
-            const humidityVariation = Math.floor(Math.random() * 10) - 5; // -5 to +5%
-            
-            const baseWind = 4.1;
-            const baseTemp = 22;
-            const baseHumidity = 68;
-            
-            appData.weather = {
-                temperature: { value: baseTemp + tempVariation },
-                windSpeed: { value: baseWind + windVariation },
-                windDirection: { value: 135 + (Math.random() * 20 - 10) }, // +/- 10 degrees
-                windGust: { value: (baseWind + windVariation) * 1.3 },
-                barometricPressure: { value: 101800 + (Math.random() * 200 - 100) },
-                visibility: { value: 16093 },
-                relativeHumidity: { value: baseHumidity + humidityVariation },
-                dewpoint: { value: 16 + tempVariation * 0.5 },
-                textDescription: 'Partly Cloudy (Demo Data)',
-                _updateTime: new Date(),
-                _source: 'fallback-demo'
-            };
-            
-            console.log('Using fallback weather with variations:', {
-                wind: metersPerSecondToKnots(appData.weather.windSpeed.value).toFixed(1) + ' kt',
-                temp: celsiusToFahrenheit(appData.weather.temperature.value) + '°F',
-                humidity: Math.round(appData.weather.relativeHumidity.value) + '%',
-                updateTime: appData.weather._updateTime.toLocaleTimeString()
-            });
-            
-            appData.extendedForecast = [
-                { name: 'Today', startTime: new Date().toISOString(), temperature: 75, isDaytime: true, shortForecast: 'Partly Sunny', windSpeed: '5 to 10 kt', windDirection: 'SE', detailedForecast: 'Partly sunny with offshore winds 5 to 10 knots. Seas 2 to 3 feet.' },
-                { name: 'Tonight', startTime: new Date(Date.now() + 12*60*60*1000).toISOString(), temperature: 68, isDaytime: false, shortForecast: 'Mostly Clear', windSpeed: '5 kt', windDirection: 'SE', detailedForecast: 'Mostly clear with light winds. Seas 1 to 2 feet.' },
-                { name: 'Friday', startTime: new Date(Date.now() + 24*60*60*1000).toISOString(), temperature: 77, isDaytime: true, shortForecast: 'Sunny', windSpeed: '5 to 10 kt', windDirection: 'E', detailedForecast: 'Sunny with light winds. Seas 2 to 3 feet.' },
-                { name: 'Friday Night', startTime: new Date(Date.now() + 36*60*60*1000).toISOString(), temperature: 69, isDaytime: false, shortForecast: 'Clear', windSpeed: '5 kt', windDirection: 'E', detailedForecast: 'Clear skies with light winds.' },
-                { name: 'Saturday', startTime: new Date(Date.now() + 48*60*60*1000).toISOString(), temperature: 78, isDaytime: true, shortForecast: 'Sunny', windSpeed: '5 to 10 kt', windDirection: 'SE', detailedForecast: 'Sunny and warm. Seas 2 to 3 feet.' },
-                { name: 'Saturday Night', startTime: new Date(Date.now() + 60*60*60*1000).toISOString(), temperature: 70, isDaytime: false, shortForecast: 'Partly Cloudy', windSpeed: '5 to 10 kt', windDirection: 'SE', detailedForecast: 'Partly cloudy overnight.' },
-                { name: 'Sunday', startTime: new Date(Date.now() + 72*60*60*1000).toISOString(), temperature: 79, isDaytime: true, shortForecast: 'Partly Sunny', windSpeed: '10 to 15 kt', windDirection: 'SE', detailedForecast: 'Partly sunny with increasing winds. Seas 3 to 4 feet.' },
-                { name: 'Sunday Night', startTime: new Date(Date.now() + 84*60*60*1000).toISOString(), temperature: 71, isDaytime: false, shortForecast: 'Scattered Showers', windSpeed: '10 to 15 kt', windDirection: 'S', detailedForecast: 'Scattered showers developing.' },
-                { name: 'Monday', startTime: new Date(Date.now() + 96*60*60*1000).toISOString(), temperature: 76, isDaytime: true, shortForecast: 'Chance Showers', windSpeed: '15 to 20 kt', windDirection: 'SW', detailedForecast: 'Chance of showers with increasing winds.' },
-                { name: 'Monday Night', startTime: new Date(Date.now() + 108*60*60*1000).toISOString(), temperature: 69, isDaytime: false, shortForecast: 'Mostly Cloudy', windSpeed: '10 to 15 kt', windDirection: 'SW', detailedForecast: 'Mostly cloudy.' },
-                { name: 'Tuesday', startTime: new Date(Date.now() + 120*60*60*1000).toISOString(), temperature: 75, isDaytime: true, shortForecast: 'Partly Sunny', windSpeed: '10 to 15 kt', windDirection: 'W', detailedForecast: 'Partly sunny with moderate winds.' },
-                { name: 'Tuesday Night', startTime: new Date(Date.now() + 132*60*60*1000).toISOString(), temperature: 67, isDaytime: false, shortForecast: 'Partly Cloudy', windSpeed: '5 to 10 kt', windDirection: 'NW', detailedForecast: 'Partly cloudy and cooler.' },
-                { name: 'Wednesday', startTime: new Date(Date.now() + 144*60*60*1000).toISOString(), temperature: 76, isDaytime: true, shortForecast: 'Mostly Sunny', windSpeed: '5 to 10 kt', windDirection: 'N', detailedForecast: 'Mostly sunny with light winds.' },
-                { name: 'Wednesday Night', startTime: new Date(Date.now() + 156*60*60*1000).toISOString(), temperature: 68, isDaytime: false, shortForecast: 'Clear', windSpeed: '5 kt', windDirection: 'N', detailedForecast: 'Clear skies.' },
-                { name: 'Thursday', startTime: new Date(Date.now() + 168*60*60*1000).toISOString(), temperature: 78, isDaytime: true, shortForecast: 'Sunny', windSpeed: '5 to 10 kt', windDirection: 'NE', detailedForecast: 'Sunny and pleasant.' },
-                { name: 'Thursday Night', startTime: new Date(Date.now() + 180*60*60*1000).toISOString(), temperature: 69, isDaytime: false, shortForecast: 'Mostly Clear', windSpeed: '5 kt', windDirection: 'NE', detailedForecast: 'Mostly clear overnight.' },
-                { name: 'Friday', startTime: new Date(Date.now() + 192*60*60*1000).toISOString(), temperature: 79, isDaytime: true, shortForecast: 'Sunny', windSpeed: '5 to 10 kt', windDirection: 'E', detailedForecast: 'Sunny with light winds.' },
-                { name: 'Friday Night', startTime: new Date(Date.now() + 204*60*60*1000).toISOString(), temperature: 70, isDaytime: false, shortForecast: 'Clear', windSpeed: '5 to 10 kt', windDirection: 'E', detailedForecast: 'Clear skies.' },
-                { name: 'Saturday', startTime: new Date(Date.now() + 216*60*60*1000).toISOString(), temperature: 80, isDaytime: true, shortForecast: 'Mostly Sunny', windSpeed: '10 kt', windDirection: 'SE', detailedForecast: 'Mostly sunny. Seas 2 to 3 feet.' },
-                { name: 'Saturday Night', startTime: new Date(Date.now() + 228*60*60*1000).toISOString(), temperature: 71, isDaytime: false, shortForecast: 'Partly Cloudy', windSpeed: '10 kt', windDirection: 'SE', detailedForecast: 'Partly cloudy.' }
-            ];
-            
-            appData.marine = {
-                name: 'This Afternoon',
-                detailedForecast: 'Partly sunny with offshore winds 5 to 10 knots. Seas 2 to 3 feet. Water temperature 72 degrees. (Demo Data)'
-            };
-        }
+      html += '<div class="zones">';
+      html += renderZone(data.nearshore, 'nearshore', '');
+      html += renderZone(data.offshore, 'offshore', 'fade-in-d1');
+      html += renderZone(data.bay, 'bay', 'fade-in-d2');
+      html += '</div>';
 
-        function useFallbackMarineZones() {
-            appData.nearshoreZone = {
-                name: 'Today',
-                detailedForecast: 'East winds 5 to 10 kt. Seas 2 to 3 ft. Wave Detail: East 2 ft at 5 seconds. Partly cloudy.'
-            };
-            appData.offshoreZone = {
-                name: 'Today',
-                detailedForecast: 'East winds 10 to 15 kt. Seas 3 to 4 ft. Wave Detail: East 3 ft at 6 seconds. Partly cloudy.'
-            };
-        }
+      $main.innerHTML = html;
+      setStatus('live', 'Live');
+      $issuedAt.textContent = data.issuedAt ? 'NWS issued: ' + data.issuedAt : '';
 
-        function getOffshoreConditions() {
-            if (!appData.weather) return { status: 'UNKNOWN', color: '#666', recommendation: 'Insufficient data' };
-            
-            const windSpeed = metersPerSecondToKnots(appData.weather.windSpeed?.value) || 0;
-            const visibility = metersToFeet(appData.weather.visibility?.value) || 0;
-            const temp = celsiusToFahrenheit(appData.weather.temperature?.value) || 0;
-            
-            if (windSpeed > 20 || visibility < 5000) {
-                return {
-                    status: '⛔ DANGEROUS',
-                    color: '#ff3333',
-                    recommendation: 'Stay on shore - High winds or poor visibility'
-                };
-            } else if (windSpeed > 15 || visibility < 10000) {
-                return {
-                    status: '⚠️ CAUTION',
-                    color: '#ffaa00',
-                    recommendation: 'Experienced crew only - Moderate wind or reduced visibility'
-                };
-            } else if (windSpeed > 10 || visibility < 15000) {
-                return {
-                    status: '🟡 FAIR',
-                    color: '#ffcc00',
-                    recommendation: 'Suitable for most boats - Light moderate wind'
-                };
-            } else {
-                return {
-                    status: '✅ EXCELLENT',
-                    color: '#00dd88',
-                    recommendation: 'Perfect conditions for offshore activities'
-                };
-            }
-        }
+    } catch (err) {
+      setStatus('error', 'Error');
+      $issuedAt.textContent = '';
+      renderError(err.message || 'Could not reach the forecast service. Please try again.');
+    } finally {
+      $btn.classList.remove('loading');
+    }
+  }
 
-        function renderApp() {
-            const loading = document.getElementById('loading');
-            const content = document.getElementById('content');
-            
-            loading.style.display = 'none';
-            
-            const conditions = getOffshoreConditions();
-            const weather = appData.weather;
-            const solunar = appData.solunarPeriods;
-            const moon = appData.moonData;
-            const tideData = appData.currentTide;
-            
-            let html = '';
-            
-            // Connection status
-            html += `<div style="text-align: right; margin-bottom: 1rem; font-size: 0.9rem; color: #7dd3fc;">${appData.connectionStatus}</div>`;
-            
-            // Status card
-            html += `
-                <div class="status-card" style="border-color: ${conditions.color};">
-                    <div class="status-text" style="color: ${conditions.color};">${conditions.status}</div>
-                    <div class="status-desc">${conditions.recommendation}</div>
-                </div>
-            `;
-            
-            // Current conditions grid
-            html += '<div class="grid grid-auto">';
-            
-            if (weather) {
-                const windSpeed = metersPerSecondToKnots(weather.windSpeed?.value);
-                const temp = celsiusToFahrenheit(weather.temperature?.value);
-                const humidity = Math.round(weather.relativeHumidity?.value);
-                const windDir = Math.round(weather.windDirection?.value);
-                const windGust = metersPerSecondToKnots(weather.windGust?.value);
-                
-                html += `
-                    <div class="card">
-                        <div class="card-header">
-                            <span>🌊</span>
-                            <div class="card-title">WIND SPEED</div>
-                        </div>
-                        <div class="card-value">${windSpeed} kt</div>
-                        <div class="card-detail">Gusts: ${windGust} kt • Dir: ${windDir}°</div>
-                    </div>
-                    
-                    <div class="card">
-                        <div class="card-header">
-                            <span>🌡️</span>
-                            <div class="card-title">TEMPERATURE</div>
-                        </div>
-                        <div class="card-value">${temp}°F</div>
-                        <div class="card-detail">Humidity: ${humidity}%</div>
-                    </div>
-                `;
-            }
-            
-            if (tideData) {
-                html += `
-                    <div class="card">
-                        <div class="card-header">
-                            <span>🌊</span>
-                            <div class="card-title">CURRENT TIDE</div>
-                        </div>
-                        <div class="card-value">${tideData.v} ft</div>
-                        <div class="card-detail">${tideData._source}</div>
-                    </div>
-                `;
-            }
-            
-            if (moon) {
-                html += `
-                    <div class="card">
-                        <div class="card-header">
-                            <span>${moon.icon}</span>
-                            <div class="card-title">MOON PHASE</div>
-                        </div>
-                        <div class="card-value" style="font-size: 1.5rem;">${moon.name}</div>
-                        <div class="card-detail">Fishing: ${moon.quality}</div>
-                    </div>
-                `;
-            }
-            
-            if (solunar && solunar.currentPeriod) {
-                html += `
-                    <div class="card">
-                        <div class="card-header">
-                            <span>⏰</span>
-                            <div class="card-title">SOLUNAR</div>
-                        </div>
-                        <div class="card-value" style="font-size: 1.5rem;">${solunar.rating}/5</div>
-                        <div class="card-detail">${solunar.currentPeriod.type} - ${solunar.currentPeriod.quality}</div>
-                    </div>
-                `;
-            }
-            
-            html += '</div>';
-            
-            // Marine zones section
-            if (appData.nearshoreZone || appData.offshoreZone) {
-                html += '<div class="section">';
-                html += '<h2 class="section-title">🌊 MARINE FORECAST</h2>';
-                html += '<div class="grid grid-2">';
-                
-                if (appData.nearshoreZone) {
-                    html += `
-                        <div class="zone-card card">
-                            <div class="zone-badge" style="background: rgba(0, 212, 255, 0.2); border-color: #00d4ff; color: #00d4ff;">NEARSHORE</div>
-                            <h3 style="color: #00ff88; margin-bottom: 1rem;">${appData.nearshoreZone.name}</h3>
-                            <p>${appData.nearshoreZone.detailedForecast}</p>
-                        </div>
-                    `;
-                }
-                
-                if (appData.offshoreZone) {
-                    html += `
-                        <div class="zone-card card">
-                            <div class="zone-badge" style="background: rgba(100, 150, 255, 0.2); border-color: #6496ff; color: #6496ff;">OFFSHORE</div>
-                            <h3 style="color: #6496ff; margin-bottom: 1rem;">${appData.offshoreZone.name}</h3>
-                            <p>${appData.offshoreZone.detailedForecast}</p>
-                        </div>
-                    `;
-                }
-                
-                html += '</div>';
-                html += '</div>';
-            }
-            
-            // Extended forecast
-            if (appData.extendedForecast && appData.extendedForecast.length > 0) {
-                html += '<div class="section">';
-                html += '<h2 class="section-title">📅 EXTENDED FORECAST</h2>';
-                html += '<div class="scrollable">';
-                
-                for (const period of appData.extendedForecast) {
-                    const date = new Date(period.startTime);
-                    const dateStr = date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-                    const timeStr = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-                    const isNight = !period.isDaytime;
-                    
-                    html += `
-                        <div class="forecast-card ${isNight ? 'night' : ''}">
-                            <div class="date-badge">${dateStr} ${timeStr}</div>
-                            <div class="badge">${isNight ? '🌙' : '☀️'}</div>
-                            <h3 style="color: #00d4ff; margin-bottom: 0.5rem;">${period.name}</h3>
-                            <div style="font-size: 1.2rem; margin: 0.5rem 0;">${period.temperature}°F</div>
-                            <p style="font-size: 0.85rem; margin: 0.5rem 0;">${period.shortForecast}</p>
-                            <p style="font-size: 0.8rem; color: #7dd3fc; margin: 0.5rem 0;">💨 ${period.windSpeed}</p>
-                        </div>
-                    `;
-                }
-                
-                html += '</div>';
-                html += '</div>';
-            }
-            
-            // Solunar periods
-            if (solunar && solunar.periods) {
-                html += '<div class="section">';
-                html += '<h2 class="section-title">⏰ SOLUNAR PERIODS</h2>';
-                html += '<div class="grid grid-auto">';
-                
-                for (const period of solunar.periods) {
-                    const startTime = period.start.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-                    const endTime = period.end.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-                    const isCurrent = solunar.currentPeriod && solunar.currentPeriod === period;
-                    
-                    html += `
-                        <div class="card" style="${isCurrent ? 'border-color: #00ff88; background: rgba(0, 255, 136, 0.1);' : ''}">
-                            <div style="font-weight: bold; color: ${period.type === 'Major' ? '#ffaa00' : '#00d4ff'};">
-                                ${period.type} Period ${isCurrent ? '(NOW)' : ''}
-                            </div>
-                            <div style="margin: 0.5rem 0; font-size: 0.9rem;">${startTime} - ${endTime}</div>
-                            <div style="font-size: 0.85rem; color: #7dd3fc;">${period.description}</div>
-                            <div style="font-size: 0.8rem; margin-top: 0.5rem; color: #00ff88;">Quality: ${period.quality}</div>
-                        </div>
-                    `;
-                }
-                
-                html += '</div>';
-                html += '</div>';
-            }
-            
-            // Update time
-            const updateTime = document.getElementById('updateTime');
-            const now = new Date();
-            updateTime.textContent = `Last updated: ${now.toLocaleTimeString()}`;
-            
-            content.innerHTML = html;
-            content.style.display = 'block';
-        }
-
-        function refreshData() {
-            document.getElementById('loading').style.display = 'block';
-            document.getElementById('content').style.display = 'none';
-            fetchAllData();
-        }
-
-        // Initial load
-        window.addEventListener('load', () => {
-            fetchAllData();
-            // Refresh every 5 minutes
-            setInterval(fetchAllData, 5 * 60 * 1000);
-        });
-    </script>
+  loadForecast();
+  setInterval(loadForecast, 15 * 60 * 1000);
+</script>
 </body>
 </html>
