@@ -406,7 +406,7 @@
     <div class="header-top">
       <div>
         <div class="site-flag">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="M5 20V8l7-5 7 5v12"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="M5 20V8l7-3 7 3v12"/></svg>
           NWS Marine Forecast
         </div>
         <h1>Panama City Beach</h1>
@@ -414,7 +414,7 @@
         <div class="coords">30.18 N &nbsp; 85.81 W</div>
       </div>
       <button class="btn-refresh" id="btnRefresh" onclick="loadForecast()" aria-label="Refresh forecast">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36M20.49 15a9 9 0 0 1-14.85 3.36"/></svg>
         Refresh
       </button>
     </div>
@@ -468,6 +468,14 @@
   const $statusDot = document.getElementById('statusDot');
   const $statusText = document.getElementById('statusText');
   const $issuedAt = document.getElementById('issuedAt');
+
+  const ZONE_IDS = ['GMZ751', 'GMZ770', 'GMZ735'];
+  const ZONE_TYPES = { 'GMZ751': 'nearshore', 'GMZ770': 'offshore', 'GMZ735': 'bay' };
+  const ZONE_NAMES = {
+    'GMZ751': 'Nearshore Waters',
+    'GMZ770': 'Offshore Waters',
+    'GMZ735': 'St. Andrew Bay'
+  };
 
   function esc(str) {
     if (!str) return '';
@@ -528,7 +536,7 @@
         '<h3>Unable to load forecast</h3>' +
         '<p>' + esc(message) + '</p>' +
         '<button class="btn-refresh" onclick="loadForecast()">' +
-          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36M20.49 15a9 9 0 0 1-14.85 3.36"/></svg>' +
           ' Try Again' +
         '</button>' +
       '</div>';
@@ -539,33 +547,54 @@
     setStatus('stale', 'Fetching');
 
     try {
-      var res = await fetch('/api/marine-forecast');
-      if (!res.ok) {
-        var errBody = await res.json().catch(function() { return {}; });
-        throw new Error(errBody.detail || 'Server returned ' + res.status);
+      const forecasts = {};
+      let issuedAt = '';
+
+      for (const zoneId of ZONE_IDS) {
+        const res = await fetch('https://api.weather.gov/zones/marine/' + zoneId);
+        if (!res.ok) {
+          throw new Error('Failed to fetch zone ' + zoneId);
+        }
+        const zoneData = await res.json();
+        
+        // Get the forecast for this zone
+        const forecastRes = await fetch(zoneData.properties.forecast);
+        if (!forecastRes.ok) {
+          throw new Error('Failed to fetch forecast for ' + zoneId);
+        }
+        const forecastData = await forecastRes.json();
+        
+        if (forecastData.properties && forecastData.properties.periods) {
+          forecasts[zoneId] = {
+            zoneId: zoneId,
+            name: ZONE_NAMES[zoneId],
+            periods: forecastData.properties.periods
+          };
+          
+          if (!issuedAt && forecastData.properties.updated) {
+            const date = new Date(forecastData.properties.updated);
+            issuedAt = date.toLocaleString('en-US', { 
+              month: 'short', 
+              day: 'numeric',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+              timeZoneName: 'short'
+            });
+          }
+        }
       }
 
-      var data = await res.json();
-
-      var html = '';
-
-      if (data.synopsis) {
-        html += '<div class="synopsis">' +
-          '<div class="synopsis-label">Synopsis</div>' +
-          '<div class="synopsis-text">' + esc(data.synopsis) + '</div>' +
-          (data.issuedAt ? '<div class="synopsis-issued">Issued: ' + esc(data.issuedAt) + '</div>' : '') +
-        '</div>';
-      }
-
+      let html = '';
       html += '<div class="zones">';
-      html += renderZone(data.nearshore, 'nearshore', '');
-      html += renderZone(data.offshore, 'offshore', 'fade-in-d1');
-      html += renderZone(data.bay, 'bay', 'fade-in-d2');
+      html += renderZone(forecasts['GMZ751'], 'nearshore', '');
+      html += renderZone(forecasts['GMZ770'], 'offshore', 'fade-in-d1');
+      html += renderZone(forecasts['GMZ735'], 'bay', 'fade-in-d2');
       html += '</div>';
 
       $main.innerHTML = html;
       setStatus('live', 'Live');
-      $issuedAt.textContent = data.issuedAt ? 'NWS issued: ' + data.issuedAt : '';
+      $issuedAt.textContent = issuedAt ? 'NWS issued: ' + issuedAt : '';
 
     } catch (err) {
       setStatus('error', 'Error');
